@@ -1,5 +1,5 @@
 const CACHE_NAME =
-  "hnsite-cache-v5";
+  "hnsite-cache-v6";
 
 
 const APP_SHELL = [
