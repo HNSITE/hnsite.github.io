@@ -33,6 +33,11 @@ import {
 } from "./error-messages.js";
 
 import {
+  initHomeDashboard,
+  stopHomeDashboard
+} from "./home-dashboard.js";
+
+import {
   accessLabel,
   displayRole,
   isDeveloper,
@@ -412,6 +417,12 @@ onAuthStateChanged(
       );
 
 
+      // 쓸 수 있는 기능이 하나도 없을 때만 안내 카드를 보여 준다.
+      const usable = ["bingo", "kill"].some((feature) => resolvedFeatureAccess(context, feature) !== "none");
+      document.getElementById("serviceGrid").classList.toggle("hidden", usable);
+      initHomeDashboard({ user, profile, context });
+
+
       loadingPanel
         .classList
         .add("hidden");
@@ -542,6 +553,7 @@ document
     async () => {
 
       stopChannelAccessWatcher?.();
+      stopHomeDashboard();
 
       await signOut(
         auth

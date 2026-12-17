@@ -4,7 +4,8 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   setPersistence,
-  signInWithPopup
+  signInWithPopup,
+  signOut
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 import {
   doc,
@@ -44,24 +45,9 @@ function setBusy(value) {
   if (label) label.textContent = value ? "Google 계정 확인 중..." : "Google 계정으로 로그인";
 }
 
-function preferredUserName(user, existingName = "") {
-  const source = existingName || user.displayName || (user.email || "").split("@")[0] || "사용자";
-  const normalized = String(source).normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 20);
-  if (validateUserName(normalized).ok) return normalized;
-  return `사용자-${user.uid.slice(0, 4)}`.slice(0, 20);
-}
-
-async function claimUserName(user) {
+// 고른 이름 후보를 앞에서부터 잡는다. 하나라도 잡으면 true.
+async function claimUserName(user, candidates) {
   const userRef = doc(db, "users", user.uid);
-  const existingSnapshot = await getDoc(userRef);
-  const existingProfile = existingSnapshot.exists() ? existingSnapshot.data() : null;
-  if (existingProfile?.nameKey) return;
-  const baseName = preferredUserName(user, existingProfile?.name || "");
-  const candidates = [
-    baseName,
-    `${baseName.slice(0, 15)}-${user.uid.slice(0, 4)}`,
-    `사용자-${user.uid.slice(0, 8)}`
-  ];
 
   for (const rawCandidate of candidates) {
     const candidate = validateUserName(rawCandidate);
@@ -104,21 +90,72 @@ async function claimUserName(user) {
           });
         }
       });
-      return;
+      return true;
     } catch (error) {
       if (error.message === "NAME_TAKEN") continue;
       throw error;
     }
   }
 
-  throw new Error("사용할 수 있는 사용자명을 만들지 못했습니다.");
+  return false;
+}
+
+// 처음 들어온 사람은 게임 닉네임을 직접 정한다. 정해질 때까지 기다린다.
+function askNickname(user, existingName) {
+  const card = document.querySelector(".login-card");
+  card.classList.add("join-card");
+  card.innerHTML = `
+    <div class="brand">HNSITE</div>
+    <h1>게임에서 쓰는 닉네임을 알려주세요</h1>
+    <p class="muted">순위표와 방송 화면에 이 이름이 보입니다. Google 이름은 보이지 않습니다.</p>
+    <form id="joinForm" novalidate>
+      <label for="joinName">닉네임</label>
+      <input id="joinName" type="text" maxlength="20" autocomplete="nickname" placeholder="게임 닉네임">
+      <small class="muted">2~20자 · 나중에 ‘내 정보’에서 바꿀 수 있어요</small>
+      <p class="join-preview">이렇게 보여요 <b id="joinPreview">닉네임</b></p>
+      <p id="joinMessage" class="message" role="alert"></p>
+      <button id="joinSubmit" type="submit">이 이름으로 시작하기</button>
+    </form>
+    <button id="joinOther" class="secondary" type="button">다른 Google 계정으로 로그인</button>
+  `;
+  const input = card.querySelector("#joinName");
+  const preview = card.querySelector("#joinPreview");
+  const message = card.querySelector("#joinMessage");
+  const submit = card.querySelector("#joinSubmit");
+  input.value = validateUserName(existingName).ok ? existingName : "";
+  const show = () => { preview.textContent = input.value.trim() || "닉네임"; };
+  input.addEventListener("input", show);
+  show();
+  input.focus();
+  card.querySelector("#joinOther").addEventListener("click", async () => {
+    await signOut(auth);
+    location.reload();
+  });
+
+  return new Promise((resolve) => {
+    card.querySelector("#joinForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const checked = validateUserName(input.value);
+      if (!checked.ok) { message.textContent = checked.message; return; }
+      submit.disabled = true;
+      message.textContent = "";
+      try {
+        if (await claimUserName(user, [checked.name])) return resolve();
+        message.textContent = "이미 쓰고 있는 닉네임입니다. 다른 이름을 입력해 주세요.";
+      } catch (error) {
+        console.error("닉네임 저장 실패", error);
+        message.textContent = "닉네임을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+      }
+      submit.disabled = false;
+    });
+  });
 }
 
 async function ensureUserProfile(user) {
-  const userRef = doc(db, "users", user.uid);
-  // claimUserName 트랜잭션이 기존 사용자 조회와 최초 사용자 생성을 모두 처리한다.
-  await claimUserName(user);
-  return userRef;
+  const snapshot = await getDoc(doc(db, "users", user.uid));
+  const profile = snapshot.exists() ? snapshot.data() : null;
+  if (profile?.nameKey) return;
+  await askNickname(user, profile?.name || "");
 }
 
 function incomingChannelName() {

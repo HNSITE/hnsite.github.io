@@ -1,3 +1,4 @@
+import { boardProgress } from "./bingo-mini.js";
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 import {
@@ -172,7 +173,7 @@ function actionText(action) {
   if (action?.type === "cell_check") return `${actor}님이 ${action.detail} 칸을 변경했습니다.`;
   if (action?.type === "select_all") return `${actor}님이 빙고판 전체를 선택했습니다.`;
   if (action?.type === "clear_all") return `${actor}님이 빙고판 전체를 해제했습니다.`;
-  if (action?.type === "undo") return `${actor}님이 전체 작업을 되돌렸습니다.`;
+  if (action?.type === "undo") return `${actor}님이 방금 한 작업을 되돌렸습니다.`;
   if (action?.type === "chicken") return `${actor}님이 치킨 수량을 ${action.detail} 변경했습니다.`;
   return `${actor}님이 빙고방을 변경했습니다.`;
 }
@@ -211,15 +212,17 @@ function renderResultSummary() {
 }
 
 function getCellBackgroundPosition(index, size) { const row = Math.floor(index / size), col = index % size; return `${size <= 1 ? 0 : (col / (size - 1)) * 100}% ${size <= 1 ? 0 : (row / (size - 1)) * 100}%`; }
-function getBoardCellSize(size) { const mobile = window.matchMedia("(max-width: 760px)").matches; if (size >= 9) return mobile ? 40 : 48; if (size >= 7) return mobile ? 44 : 54; if (size >= 5) return mobile ? 50 : 64; return mobile ? 64 : 78; }
+// 화면 너비에 맞춰 칸 크기를 정한다. 40px보다 작아지면 좌우로 움직여 본다.
+function getBoardCellSize(size) { const width = bingoBoard.parentElement.clientWidth || Math.min(window.innerWidth - 32, 660); const space = window.innerWidth > 820 ? Math.min(width, Math.max(360, window.innerHeight - 180)) : width; return Math.max(40, Math.min(128, Math.floor((space - 6 * (size - 1)) / size))); }
 function renderBoard() {
   if (!roomData || !boardData) return;
   const size = Number(roomData.size) || 5, total = size * size, checkedCells = boardData.checkedCells || {}, cellSize = getBoardCellSize(size);
   bingoBoard.innerHTML = ""; bingoBoard.style.setProperty("--bingo-size", size); bingoBoard.style.setProperty("--bingo-cell-size", `${cellSize}px`); bingoBoard.classList.toggle("image-mode", Boolean(boardImageUrl)); bingoBoard.classList.toggle("alphabet-board", roomData.boardType === "alphabet"); bingoBoard.classList.toggle("text-board", roomData.boardType === "text");
   const fragment = document.createDocumentFragment();
+  const inLine = boardProgress(roomData, boardData).inLine;
   for (let index = 0; index < total; index += 1) {
     const checked = checkedCells[String(index)] === true, cell = document.createElement("button"), displayValue = cellDisplayValue(index);
-    cell.type = "button"; cell.className = `bingo-cell${checked ? " checked" : ""}`; cell.dataset.index = String(index); cell.setAttribute("aria-pressed", checked ? "true" : "false"); cell.setAttribute("aria-label", `${displayValue} 칸 ${checked ? "선택됨" : "선택 안 됨"}`); cell.disabled = !canWriteBoard();
+    cell.type = "button"; cell.className = `bingo-cell${checked ? " checked" : ""}${inLine.has(index) ? " line" : ""}`; cell.dataset.index = String(index); cell.setAttribute("aria-pressed", checked ? "true" : "false"); cell.setAttribute("aria-label", `${displayValue} 칸 ${checked ? "선택됨" : "선택 안 됨"}`); cell.disabled = !canWriteBoard();
     if (checked && boardImageUrl) { cell.classList.add("has-image"); cell.style.backgroundImage = `url("${boardImageUrl}")`; cell.style.backgroundSize = `${size * 100}% ${size * 100}%`; cell.style.backgroundPosition = getCellBackgroundPosition(index, size); }
     else cell.innerHTML = `<span class="cell-number">${escapeHtml(displayValue)}</span>`;
     if (canWriteBoard()) cell.addEventListener("click", () => toggleCell(index));
@@ -231,13 +234,15 @@ function renderBoard() {
 async function toggleCell(index) {
   if (!canWriteBoard()) return;
   window.HNSITE_SET_SAVE_STATUS?.("saving");
+  let change = null;
   try {
     await runTransaction(db, async (transaction) => {
       const snap = await transaction.get(boardRef()); if (!snap.exists()) throw new Error("빙고판 정보를 찾을 수 없습니다.");
       const checkedCells = snap.data().checkedCells || {}, currentChecked = checkedCells[String(index)] === true;
+      change = { before: { ...checkedCells }, after: { ...checkedCells, [index]: !currentChecked } };
       transaction.update(boardRef(), { [`checkedCells.${index}`]: !currentChecked, lastAction: makeBoardAction("cell_check", cellDisplayValue(index)), updatedAt: serverTimestamp() });
     });
-    lastBoardUndo = null; window.HNSITE_SET_SAVE_STATUS?.("saved");
+    lastBoardUndo = change; renderBoardStatus(); window.HNSITE_SET_SAVE_STATUS?.("saved");
   } catch (error) { console.error(error); window.HNSITE_SET_SAVE_STATUS?.("error"); setMessage(firebaseErrorMessage(error, "빙고 체크 상태를 저장하지 못했습니다.")); }
 }
 
@@ -267,7 +272,7 @@ async function undoLastBoardChange() {
       if (!mapsEqual(snap.data().checkedCells || {}, undo.after)) throw new Error("BOARD_CHANGED");
       transaction.update(boardRef(), { checkedCells: undo.before, lastAction: makeBoardAction("undo", ""), updatedAt: serverTimestamp() });
     });
-    lastBoardUndo = null; setMessage("마지막 전체 선택/해제를 되돌렸습니다.", true);
+    lastBoardUndo = null; renderBoardStatus(); setMessage("방금 한 작업을 되돌렸습니다.", true);
   } catch (error) { console.error(error); if (error.message === "BOARD_CHANGED") { lastBoardUndo = null; setMessage("다른 체크 변경이 있어 이전 작업을 되돌릴 수 없습니다."); } else setMessage(firebaseErrorMessage(error, "실행 취소에 실패했습니다.")); }
 }
 
@@ -314,7 +319,8 @@ function renderPresence() {
   const allowedUids = new Set([roomData.ownerUid, ...(roomData.participantUids || [])]);
   if (isChannelManager(currentContext)) allowedUids.add(currentUser.uid);
   const online = [...presenceMap.entries()].filter(([uid,item]) => allowedUids.has(uid) && isPresenceOnline(item));
-  roomPresenceSummary.textContent = `접속 중 ${online.length}명 · 참가자 ${(roomData.participantUids?.length || 0) + 1}명`;
+  roomPresenceSummary.textContent = `${online.length}명 접속 · 참가자 ${(roomData.participantUids?.length || 0) + 1}명`;
+  document.getElementById("roomPeople").replaceChildren(...online.map(([uid, item]) => Object.assign(document.createElement("li"), { textContent: `${item.name || "사용자"}${uid === currentUser.uid ? " (나)" : ""}` })));
   renderManageUsers();
 }
 async function touchPresence() {
@@ -691,7 +697,7 @@ function renderRoomHeader() {
   document.getElementById("roomTitle").textContent=roomData.name||"빙고";
   const status=isClosedRoom()?"종료":"진행 중";
   document.getElementById("roomMeta").textContent=`${roomData.size} × ${roomData.size} · ${roomBoardTypeLabel()} · ${status} · 방장 ${roomData.ownerName||"-"}`;
-  document.getElementById("boardPermission").textContent=isClosedRoom()?"권한: 결과 보기":`권한: ${access==="write"?"사용":"보기"}`;
+  document.getElementById("boardPermission").textContent=isClosedRoom()?"권한: 결과 보기":`권한: ${access==="write"?"사용":"보기"}`;document.getElementById("boardPermission").classList.toggle("hidden",!isClosedRoom()&&access==="write");
   roomClosedNotice.classList.toggle("hidden",!isClosedRoom());
   roomActions.innerHTML="";
 
@@ -782,3 +788,6 @@ onAuthStateChanged(auth,async(user)=>{
     await loadRoomAndBoard();await loadBoardImage();renderRoomHeader();renderBoard();if(isRoomManager()&&access==="write"&&!isClosedRoom())await loadManageUsers();loadingPanel.classList.add("hidden");roomContent.classList.remove("hidden");startRealtimeListeners();startPresence();
   }catch(error){console.error(error);if(["NO_CHANNEL","CHANNEL_NOT_FOUND","CHANNEL_INACTIVE"].includes(error.code))return location.replace("./channels.html");loadingPanel.innerHTML=`<h2>빙고방에 들어갈 수 없습니다.</h2><p>${escapeHtml(firebaseErrorMessage(error,error.message||"빙고방 정보를 불러오지 못했습니다."))}</p><a class="service-button inline-button" href="./bingo.html">빙고 목록으로 돌아가기</a>`;}
 });
+
+// 메뉴에서 항목을 고르면 메뉴를 닫는다.
+document.getElementById("roomMenu").addEventListener("click", (event) => { if (event.target.closest("button")) event.currentTarget.open = false; });

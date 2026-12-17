@@ -1,3 +1,4 @@
+import { boardProgress, miniBoard } from "./bingo-mini.js";
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 import {
@@ -40,7 +41,6 @@ let stopChannelAccessWatcher = null;
 
 const loadingPanel = document.getElementById("loadingPanel");
 const bingoContent = document.getElementById("bingoContent");
-const currentRoomContent = document.getElementById("currentRoomContent");
 const lobbyMessage = document.getElementById("lobbyMessage");
 const createPanel = document.getElementById("createPanel");
 const joinPanel = document.getElementById("joinPanel");
@@ -304,7 +304,7 @@ async function loadRoomSummaries() {
   const entries = await Promise.all(visibleRooms.map(async (room) => {
     try {
       const snap = await getDoc(boardRef(room.id));
-      return [room.id, snap.exists() ? { ...progressFromRoomBoard(room, snap.data()), cellValues: snap.data().cellValues || [] } : null];
+      return [room.id, snap.exists() ? { ...progressFromRoomBoard(room, snap.data()), cellValues: snap.data().cellValues || [], cells: snap.data().checkedCells || {} } : null];
     } catch (error) { console.error("빙고 진행 조회 실패", room.id, error); return [room.id, null]; }
   }));
   roomSummaries = new Map(entries);
@@ -326,14 +326,6 @@ async function closeExpiredVisibleRooms() {
       room.status = "closed";
     } catch (error) { console.error("자동 종료 실패", room.id, error); }
   }
-}
-
-function renderCurrentRoom() {
-  const active = visibleRooms.filter((room) => !isClosedRoom(room) && isRoomParticipant(room));
-  const owned = active.filter((room) => room.ownerUid === currentUser.uid).length;
-  const joined = Math.max(0, active.length - owned);
-  currentRoomContent.className = "current-room-card room-summary-card";
-  currentRoomContent.innerHTML = `<div><span class="room-state-badge">활성 ${active.length}개</span><h3>${canCreateRoom() ? `내가 만든 방 ${owned}/5` : "참여 중인 빙고방"}</h3><p>소유 ${owned}개 · 참여 ${joined}개${canCreateRoom() ? " · 관리자별 활성 방은 최대 5개" : ""}</p></div><a class="secondary-link-button" href="#roomList">방 목록 보기</a>`;
 }
 
 function favoriteStorageKey() { return `hnsiteFavoriteRooms:${currentContext.channelId}:${currentUser.uid}`; }
@@ -372,31 +364,41 @@ function openRoom(roomId, archived = false) {
   else sessionStorage.removeItem(archiveRoomStorageKey(currentContext.channelId));
   location.href = "./bingo-room.html";
 }
+function roomCard(room, live) {
+  const summary = roomSummaries.get(room.id);
+  const closed = isClosedRoom(room);
+  const card = document.createElement("article");
+  card.className = `lobby-room${closed ? " closed" : ""}${live ? " live" : ""}`;
+  const participantCount = (room.participantUids?.length || 0) + 1;
+  const progressText = summary ? `${closed ? "종료 · " : ""}${summary.completed}줄 완성 · ${summary.checked}/${summary.total}칸 · 치킨 ${summary.chicken}` : "진행 정보 확인 불가";
+  const id = escapeAttribute(room.id);
+  let action = "";
+  if (closed) action = `<button class="secondary open-archive-room-button" data-room-id="${id}" type="button">결과</button>`;
+  else if (isRoomParticipant(room) || isChannelManager(currentContext)) action = `<button class="secondary open-room-button" data-room-id="${id}" type="button">열기</button>`;
+  else action = `<button class="secondary join-room-button" data-room-id="${id}" type="button">참가</button>`;
+  const favorite = favoriteRoomIds.has(room.id);
+  card.innerHTML = `<div class="lobby-room-text"><h3>${escapeHtml(room.name)}</h3><p>${progressText}</p><p class="lobby-room-meta">${roomStatusText(room)} · ${boardTypeLabel(room)} · ${participantCount}명 · 방장 ${escapeHtml(room.ownerName || "-")}</p></div><div class="lobby-room-actions">${action}<span><button class="room-favorite-button ${favorite ? "active" : ""}" data-room-id="${id}" type="button" aria-label="즐겨찾기" aria-pressed="${favorite}">${favorite ? "★" : "☆"}</button>${canCreateRoom() ? `<button class="clone-room-button" data-room-id="${id}" type="button">복제</button>` : ""}</span></div>`;
+  card.prepend(miniBoard(boardProgress(room, { checkedCells: summary?.cells })));
+  // 버튼이 아닌 곳을 눌러도 방이 열린다.
+  card.addEventListener("click", (event) => { if (!event.target.closest("button")) card.querySelector(".lobby-room-actions > button").click(); });
+  return card;
+}
 function renderRoomList() {
   const listed = filteredRoomsForList();
-  if (!listed.length) { roomList.innerHTML = '<div class="empty-list-box">현재 확인할 수 있는 빙고방이 없습니다.</div>'; return; }
-  roomList.innerHTML = "";
-  listed.forEach((room) => {
-    const summary = roomSummaries.get(room.id);
-    const closed = isClosedRoom(room);
-    const card = document.createElement("article");
-    card.className = `bingo-room-item${closed ? " closed" : ""}`;
-    const participantCount = (room.participantUids?.length || 0) + 1;
-    const progressText = summary ? `완성 ${summary.completed}줄 · ${summary.checked}/${summary.total}칸 · ${summary.chicken}치킨` : "진행 정보 확인 불가";
-    let action = "";
-    if (closed) action = `<button class="secondary open-archive-room-button" data-room-id="${escapeAttribute(room.id)}" type="button">결과 보기</button>`;
-    else if (isRoomParticipant(room) || isChannelManager(currentContext)) action = `<button class="service-button open-room-button" data-room-id="${escapeAttribute(room.id)}" type="button">들어가기</button>`;
-    else action = `<button class="join-room-button" data-room-id="${escapeAttribute(room.id)}" type="button">참가하기</button>`;
-    card.innerHTML = `<div class="bingo-room-item-main"><div class="room-card-badges"><button class="room-favorite-button ${favoriteRoomIds.has(room.id) ? "active" : ""}" data-room-id="${escapeAttribute(room.id)}" type="button">${favoriteRoomIds.has(room.id) ? "★" : "☆"}</button><span class="room-state-badge">${roomStatusText(room)}</span><span class="room-type-badge">${boardTypeLabel(room)}</span></div><h3>${escapeHtml(room.name)}</h3><p>${room.size} × ${room.size} · 참가자 ${participantCount}명 · 방장 ${escapeHtml(room.ownerName || "-")}</p><div class="room-card-detail"><span>${progressText}</span><span>최근 수정 ${formatRoomTime(room.updatedAt)}</span></div></div><div class="bingo-room-item-action">${action}${canCreateRoom() ? `<button class="secondary compact-button clone-room-button" data-room-id="${escapeAttribute(room.id)}" type="button">복제</button>` : ""}</div>`;
-    roomList.appendChild(card);
-  });
+  const mine = listed.filter(isRoomParticipant);
+  const others = listed.filter((room) => !isRoomParticipant(room));
+  const heading = (text) => Object.assign(document.createElement("h2"), { textContent: text });
+  const live = mine.find((room) => !isClosedRoom(room));
+  roomList.replaceChildren();
+  if (mine.length) roomList.append(heading("내 빙고방"), ...mine.map((room) => roomCard(room, room === live)));
+  if (others.length) roomList.append(heading(isChannelManager(currentContext) ? "채널의 다른 방" : "참가할 수 있는 방"), ...others.map((room) => roomCard(room, false)));
+  if (!listed.length) roomList.innerHTML = '<div class="empty-list-box">현재 확인할 수 있는 빙고방이 없습니다.</div>';
   roomList.querySelectorAll(".open-room-button").forEach((button) => button.addEventListener("click", () => openRoom(button.dataset.roomId)));
   roomList.querySelectorAll(".open-archive-room-button").forEach((button) => button.addEventListener("click", () => openRoom(button.dataset.roomId, true)));
   roomList.querySelectorAll(".join-room-button").forEach((button) => button.addEventListener("click", () => joinRoom(button.dataset.roomId)));
   roomList.querySelectorAll(".room-favorite-button").forEach((button) => button.addEventListener("click", () => toggleFavorite(button.dataset.roomId)));
   roomList.querySelectorAll(".clone-room-button").forEach((button) => button.addEventListener("click", () => { const room = visibleRooms.find((item) => item.id === button.dataset.roomId); if (room) cloneRoomToForm(room); }));
 }
-
 async function loadSelectableUsers() {
   if (!canCreateRoom()) { selectableUsers = []; return; }
   const snap = await getDocs(collection(db, "channels", currentContext.channelId, "members"));
@@ -626,7 +628,6 @@ async function refreshAll() {
   await closeExpiredVisibleRooms();
   await loadVisibleRooms();
   await loadRoomSummaries();
-  renderCurrentRoom();
   renderRoomList();
 }
 
@@ -638,8 +639,7 @@ function showCreatePanel() {
 }
 
 document.getElementById("showCreateButton").addEventListener("click", showCreatePanel);
-document.getElementById("showJoinButton").addEventListener("click", () => { setMessage(""); joinPanel.classList.remove("hidden"); createPanel.classList.add("hidden"); });
-document.getElementById("closeCreateButton").addEventListener("click", () => createPanel.classList.add("hidden"));
+document.getElementById("closeCreateButton").addEventListener("click", () => { setMessage(""); createPanel.classList.add("hidden"); joinPanel.classList.remove("hidden"); });
 document.getElementById("refreshRoomsButton").addEventListener("click", async () => { try { await refreshAll(); } catch (error) { setMessage(firebaseErrorMessage(error, "방 목록을 새로고침하지 못했습니다.")); } });
 boardTypeSelect.addEventListener("change", () => { cloneCellValues = null; if (boardTypeSelect.value === "alphabet" && alphabetModeSelect.value === "random") resetRandomAlphabetPreview(); updateAlphabetOptions(); });
 alphabetModeSelect.addEventListener("change", () => { cloneCellValues = null; if (alphabetModeSelect.value === "random") resetRandomAlphabetPreview(); updateAlphabetOptions(); });
@@ -791,7 +791,7 @@ onAuthStateChanged(auth, async (user) => {
     const roleBadge = document.getElementById("roleBadge"); roleBadge.textContent = displayRole(currentContext); roleBadge.dataset.role = isDeveloper(currentProfile) ? "developer" : currentContext.member.role;
     document.getElementById("bingoPermissionBadge").textContent = `빙고 권한: ${accessLabel(bingoAccess())}${canCreateRoom() ? " · 방 생성 가능" : ""}`;
     const createButton = document.getElementById("showCreateButton");
-    if (!canCreateRoom()) { createButton.disabled = true; createButton.textContent = "관리자만 생성 가능"; }
+    createButton.classList.toggle("hidden", !canCreateRoom());
     await refreshAll();
     try { await loadSelectableUsers(); } catch (error) { console.error("채널 멤버 목록 조회 실패", error); selectableUsers = []; }
     renderParticipantList();

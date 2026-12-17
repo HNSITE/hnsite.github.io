@@ -88,6 +88,7 @@ function featureLinks() {
   const links = [
     { href: "./app.html", label: "홈", key: "app" }
   ];
+  const me = { href: "#", label: "내 정보", key: "me" };
 
   if (approved && currentContext.channel.bingoEnabled === true) {
     links.push({ href: "./bingo.html", label: "빙고", key: "bingo" });
@@ -97,6 +98,7 @@ function featureLinks() {
     links.push({ href: "./kill.html", label: "킬내기", key: "kill" });
   }
 
+  links.push(me);
   return links;
 }
 
@@ -304,6 +306,47 @@ function renderPrimaryLinks() {
     .join("");
 
   container.classList.toggle("hidden", links.length === 0);
+  container.querySelector('a[href="#"]')?.addEventListener("click", (event) => {
+    event.preventDefault();
+    closeAllMenus();
+    document.getElementById("profileManageButton")?.click();
+  });
+  renderBottomNav(links, active);
+}
+
+const NAV_ICONS = {
+  app: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',
+  bingo: '<path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18"/>',
+  kill: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>',
+  me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'
+};
+
+// 휴대폰에서 화면 아래에 두는 메뉴. 내용은 위 메뉴와 같다.
+function renderBottomNav(links, active) {
+  let bar = document.getElementById("bottomNav");
+  if (!bar) {
+    bar = document.createElement("nav");
+    bar.id = "bottomNav";
+    bar.className = "bottom-nav";
+    bar.setAttribute("aria-label", "주 메뉴");
+    document.body.appendChild(bar);
+    bar.addEventListener("click", (event) => {
+      if (!event.target.closest("button")) return;
+      event.stopPropagation();
+      const menu = document.getElementById("topbarProfileMenu");
+      const opening = menu?.classList.contains("hidden");
+      closeDropdowns();
+      if (opening) menu.classList.remove("hidden");
+    });
+  }
+
+  const inner = (item) => `<svg aria-hidden="true" viewBox="0 0 24 24">${NAV_ICONS[item.key]}</svg>${escapeHtml(item.label)}`;
+  bar.innerHTML = links
+    .map((item) => item.key === "me"
+      ? `<button type="button">${inner(item)}</button>`
+      : `<a href="${item.href}"${active === item.key ? ' class="active" aria-current="page"' : ""}>${inner(item)}</a>`)
+    .join("");
+  document.body.classList.toggle("has-bottom-nav", links.length > 0);
 }
 
 function renderContext() {
