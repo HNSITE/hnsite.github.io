@@ -1213,12 +1213,6 @@ async function loadDirectoryChannels() {
               item.channel;
 
 
-            const owner =
-              usersByUid.get(
-                channel.ownerUid
-              );
-
-
             return {
               id:
                 channel.id,
@@ -1229,12 +1223,6 @@ async function loadDirectoryChannels() {
 
               photoURL:
                 channel.photoURL ||
-                "",
-
-              ownerName:
-                owner?.name ||
-                owner?.email ||
-                channel.ownerEmail ||
                 "",
 
               status:
@@ -1412,7 +1400,6 @@ async function syncChannelDirectoryForDeveloper() {
 
   for (const item of memberships) {
     const channel = item.channel;
-    const owner = usersByUid.get(channel.ownerUid);
     const directoryRef = doc(db, "channelDirectory", channel.id);
     const channelRef = doc(db, "channels", channel.id);
     const name = channel.name || "HNSITE 채널";
@@ -1422,7 +1409,8 @@ async function syncChannelDirectoryForDeveloper() {
       const common = {
         name,
         photoURL: channel.photoURL || "",
-        ownerName: owner?.name || owner?.email || channel.ownerEmail || "",
+        // 검색 목록은 로그인한 누구나 읽으므로 이름·이메일을 담지 않는다. 예전 값도 여기서 지워진다.
+        ownerName: "",
         status: channel.status || "active",
         updatedAt: serverTimestamp(),
         ...(channel.nameKey ? { nameKey: channel.nameKey } : {})
@@ -1692,19 +1680,6 @@ function renderDirectoryChannels() {
                 "HNSITE 채널"
               )}
             </h2>
-
-            ${
-              channel.ownerName
-                ? `
-                  <p class="channel-owner-name">
-                    소유자
-                    ${escapeHtml(
-                      channel.ownerName
-                    )}
-                  </p>
-                `
-                : ""
-            }
 
           </div>
 
@@ -2790,9 +2765,7 @@ async function createChannel(
             photoURL,
 
             ownerName:
-              owner.name ||
-              owner.email ||
-              "소유자",
+              "",
 
             status:
               "active",

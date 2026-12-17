@@ -177,18 +177,12 @@ async function syncMemberDisplayNames(name) {
   const active = resolved.filter((item) => item.memberExists);
   for (let start = 0; start < active.length; start += 300) {
     const batch = writeBatch(db);
-    active.slice(start, start + 300).forEach(({ membership, memberRef }) => {
+    // 채널 검색 목록(channelDirectory)에는 소유자 이름을 담지 않으므로 갱신하지 않는다.
+    active.slice(start, start + 300).forEach(({ memberRef }) => {
       batch.update(memberRef, {
         name,
         updatedAt: serverTimestamp()
       });
-
-      if (membership.data().role === "owner") {
-        batch.update(doc(db, "channelDirectory", membership.id), {
-          ownerName: name,
-          updatedAt: serverTimestamp()
-        });
-      }
     });
     await batch.commit();
   }

@@ -482,7 +482,7 @@ async function createChannel(event) {
         name,
         nameKey,
         photoURL,
-        ownerName: owner.name || owner.email || "소유자",
+        ownerName: "",
         status: "active",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
@@ -915,7 +915,8 @@ async function saveManagedChannel(channel, card) {
     const directoryRef = doc(db, "channelDirectory", channel.id);
     const newNameRef = channelNameRegistryRef(nameKey);
     const oldNameRef = oldNameKey ? channelNameRegistryRef(oldNameKey) : null;
-    const ownerName = managedOwnerLabel(channel);
+    // 검색 목록은 로그인한 누구나 읽으므로 이름·이메일을 담지 않는다.
+    const ownerName = "";
 
     await runTransaction(db, async (transaction) => {
       const channelSnapshot = await transaction.get(channelRef);

@@ -587,7 +587,7 @@ async function createRoom(event) {
       ownerSlot = String(freeIndex + 1);
       newSlotRef = candidateRefs[freeIndex];
       transaction.set(newSlotRef, { ownerUid: currentUser.uid, roomId: newRoomRef.id, slot: ownerSlot, createdAt: serverTimestamp() });
-      transaction.set(newRoomRef, { name, ownerUid: currentUser.uid, ownerName: currentProfile.name || currentUser.displayName || currentUser.email || "방장", ownerSlot, size, boardType, alphabetMode, participantUids, status: "active", closedAt: null, closedByUid: "", autoCloseAt, inviteEnabled: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      transaction.set(newRoomRef, { name, ownerUid: currentUser.uid, ownerName: currentProfile.name || currentUser.displayName || "방장", ownerSlot, size, boardType, alphabetMode, participantUids, status: "active", closedAt: null, closedByUid: "", autoCloseAt, inviteEnabled: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
       transaction.set(newBoardRef, { checkedCells: {}, imagePath: "", chickenCount: 0, cellValues, lastAction: null, updatedAt: serverTimestamp() });
       if (imageDataUrl) transaction.set(imageRef, { dataUrl: imageDataUrl, createdAt: serverTimestamp() });
     });
