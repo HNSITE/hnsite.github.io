@@ -199,3 +199,5 @@ body.login-page .login-card{box-shadow:none}
 .channel-page-wrap button:not(.secondary):not(.danger):not(.danger-outline):not(.room-favorite-button):not([class*="favorite"]){background-image:none;background-color:var(--d-primary);box-shadow:none}
 body[data-feature="kill"] .k-hero{background:var(--k-card)}
 .ui-dialog-card,.admin-modal-card{border-radius:16px}
+/* 홈 카드는 화면 위쪽부터 보인다. */
+body.app-page .main-menu-wrap{align-items:start}
