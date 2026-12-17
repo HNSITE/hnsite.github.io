@@ -1,5 +1,5 @@
 const CACHE_NAME =
-  "hnsite-cache";
+  "hnsite-cache-v2";
 
 
 const APP_SHELL = [
@@ -107,43 +107,66 @@ self.addEventListener(
         .then(
           (response) => {
 
-            const clone =
-              response.clone();
+            /* 404 같은 오류 응답은 캐시에 남기지 않는다. */
+            if (response.ok) {
+
+              const clone =
+                response.clone();
 
 
-            caches
-              .open(
-                CACHE_NAME
-              )
-              .then(
-                (cache) =>
-                  cache.put(
-                    event.request,
-                    clone
-                  )
-              )
-              .catch(
-                () =>
-                  undefined
-              );
+              caches
+                .open(
+                  CACHE_NAME
+                )
+                .then(
+                  (cache) =>
+                    cache.put(
+                      event.request,
+                      clone
+                    )
+                )
+                .catch(
+                  () =>
+                    undefined
+                );
+            }
 
 
             return response;
           }
         )
         .catch(
-          () =>
-            caches
-              .match(
+          async () => {
+
+            const cached =
+              await caches.match(
                 event.request
-              )
-              .then(
-                (cached) =>
-                  cached ||
-                  caches.match(
-                    "./channels.html"
-                  )
-              )
+              );
+
+            if (cached) {
+              return cached;
+            }
+
+
+            /*
+             * 대체 화면은 페이지 이동에만 사용한다.
+             * JS·CSS·이미지 요청에 HTML을 돌려주지 않는다.
+             */
+            if (event.request.mode === "navigate") {
+
+              const fallback =
+                await caches.match(
+                  "./channels.html"
+                );
+
+              if (fallback) {
+                return fallback;
+              }
+            }
+
+
+            return Response.error();
+          }
         )
     );
   }
