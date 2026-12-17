@@ -266,6 +266,8 @@ export function sheetView(app, root, { matchId, teamId }) {
         current.state === "surrendered" ? h("span", { class: "k-chip bad" }, "🏳 서렌") : null,
         score.reached ? h("span", { class: "k-chip good" }, "🎯 목표 달성") : null,
         statusNode()),
+      // 간편 입력에서는 긴 숫자판 대신 한 줄 요약만 보여 준다.
+      h("p", { class: "k-sheet-sub" }, h("b", {}, `${score.score} / ${score.target}점`), ` · ${mine?.rank ? `${mine.rank}위` : "순위 없음"} · ${match().title}`, preview ? [" · ", preview.cloneNode(true)] : null),
       h("div", { class: "k-stats" },
         stat("현재 점수", score.score, preview),
         stat("목표", score.target, h("small", {}, `기준 ${score.base} · ${(rules().goalPct / 100)}%`)),
@@ -781,6 +783,7 @@ export function sheetView(app, root, { matchId, teamId }) {
     const score = round.m ? roundScore(round, players, rules(), group) : null;
     const maps = match().maps.filter((m) => (m.group === group && m.active !== false) || m.id === round.m);
     const need = hasPartialInput(round, players);
+    const sum = (field) => players.reduce((total, player, i) => total + (player ? num(round.p?.[i]?.[field]) : 0), 0);
 
     bodyHost.replaceChildren(h("div", { class: "k-simple" },
       h("div", { class: "k-round-nav" },
@@ -797,8 +800,11 @@ export function sheetView(app, root, { matchId, teamId }) {
       players.map((player, i) => {
         if (!player) return null;
         const cell = round.p?.[i] || {};
+        const life = (dead, label) => button(label, tap(() => setCell(`${n}:${i}:x`, dead)), Boolean(cell.x) === dead ? (dead ? "danger" : "on") : "ghost",
+          { disabled: !edit, "aria-pressed": String(Boolean(cell.x) === dead) });
         return h("section", { class: "k-player-card" },
-          h("header", {}, h("b", {}, player.name), h("small", {}, player.tierName)),
+          h("header", {}, h("b", {}, player.name), h("small", {}, player.tierName),
+            h("span", { class: "k-life", role: "group", "aria-label": `${player.name} 생존 여부` }, life(false, "생존"), life(true, "사망"))),
           stepper(`${n}:${i}:k`, cell.k ?? null, "킬"),
           h("div", { class: "k-stepper" }, h("span", {}, "딜"),
             h("input", { class: "wide", type: "text", inputmode: "numeric", value: cell.d ?? "", placeholder: "0", disabled: !edit, "aria-label": `${player.name} 딜`,
@@ -807,16 +813,15 @@ export function sheetView(app, root, { matchId, teamId }) {
                 if (Number.isNaN(parsed)) toast("0 이상의 정수만 입력할 수 있습니다.", "error");
                 else setCell(`${n}:${i}:d`, parsed);
               },
-              onblur: () => setTimeout(() => { if (!destroyed && pref.mode === "simple") paintSimple(); }, 150) })),
-          button(cell.x ? "💀 사망" : "생존", tap(() => setCell(`${n}:${i}:x`, !cell.x)), cell.x ? "danger wide" : "ghost wide", { disabled: !edit, "aria-pressed": String(Boolean(cell.x)) }));
+              onblur: () => setTimeout(() => { if (!destroyed && pref.mode === "simple") paintSimple(); }, 150) })));
       }),
       h("section", { class: "k-player-card" },
-        button(round.c ? "🍗 치킨!" : "치킨 아님", tap(() => setCell(`${n}:c`, !round.c)), round.c ? "on wide" : "ghost wide", { disabled: !edit, "aria-pressed": String(Boolean(round.c)) }),
+        button(round.c ? "☑ 치킨" : "☐ 치킨", tap(() => setCell(`${n}:c`, !round.c)), round.c ? "on wide" : "ghost wide", { disabled: !edit, "aria-pressed": String(Boolean(round.c)) }),
         stepper(`${n}:b`, round.b ?? null, "봇킬")),
       botExceedsKills(round, players) ? h("div", { class: "k-notice warn" }, "봇킬이 팀 전체 킬보다 많습니다.") : null,
+      score ? h("p", { class: "k-round-detail" }, `킬 ${score.kill} + 딜 ${score.damage} − 사망 ${score.death} + 치킨 ${score.chicken} − 봇 ${score.bot}`) : null,
       h("div", { class: "k-round-total" },
-        score ? [h("b", {}, `이 라운드 ${score.total}점`), h("small", {}, `킬 ${score.kill} + 딜 ${score.damage} − 사망 ${score.death} + 치킨 ${score.chicken} − 봇 ${score.bot}`)]
-          : h("small", {}, "맵을 고르면 점수에 반영됩니다."),
+        h("div", {}, h("b", {}, `이 라운드 ${sum("k")}킬 · ${sum("d")}딜`), h("small", {}, score ? `${score.total}점` : "맵을 고르면 점수에 반영됩니다.")),
         button("다음 라운드 ▶", tap(() => go(n + 1)), "primary", { disabled: n >= total }))));
   }
 
@@ -833,6 +838,7 @@ export function sheetView(app, root, { matchId, teamId }) {
       return;
     }
     openSheet();
+    root.dataset.mode = pref.mode;
     drawHead();
     rankHost.classList.toggle("hidden", !pref.rank);
     if (pref.rank) rankHost.replaceChildren(h("h3", {}, "실시간 순위"), rankTable(rankTeams(teams(), rules()), { compact: true, mine: teamId, onPick: app.isManager ? (tid) => app.go(`sheet/${matchId}/${tid}`) : null }));

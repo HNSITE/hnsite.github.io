@@ -18,10 +18,20 @@ export function teamsView(app, root) {
     const mine = myPid ? teams.findIndex((team) => team.players.some((p) => p?.pid === myPid)) : -1;
     const count = teams.reduce((sum, team) => sum + team.players.filter(Boolean).length, 0);
 
-    const card = (team, index, extra = "") => {
+    const found = (team) => Boolean(query) && [team.name, ...team.players.filter(Boolean).map((p) => p.name)].some((name) => normalizeName(name).includes(query));
+
+    // 내 팀은 맨 위에 따로 크게 보여 준다.
+    const myCard = () => {
+      const team = teams[mine];
+      return h("div", { class: `k-mine ${found(team) ? "hit" : ""}`, role: "group", "aria-label": "내 팀" },
+        h("b", {}, `${mine + 1}팀`),
+        h("span", {}, team.players.filter(Boolean).map((p) => `${p.name}${p.pid === myPid ? " (나)" : ""}`).join(" · ")),
+        h("small", {}, team.state === "surrendered" ? "내 팀 · 서렌" : "내 팀"));
+    };
+
+    const card = (team, index) => {
       const players = team.players.filter(Boolean);
-      const found = Boolean(query) && [team.name, ...players.map((p) => p.name)].some((name) => normalizeName(name).includes(query));
-      return h("li", { class: `k-roll ${index === mine ? "me" : ""} ${found ? "hit" : ""} ${extra}` },
+      return h("li", { class: `k-roll ${index === mine ? "me" : ""} ${found(team) ? "hit" : ""}` },
         h("i", {}, index + 1),
         h("div", {},
           team.name === autoTeamName(team.players) ? null : h("small", {}, team.name),
@@ -35,8 +45,8 @@ export function teamsView(app, root) {
         h("small", { class: "muted" }, `${teams.length}팀 · ${count}명 · ${MODE_LABEL[active.rules.mode]}`)),
       h("input", { type: "search", class: "k-find wide", placeholder: "닉네임 찾기", "aria-label": "닉네임 찾기", value: find, "data-keep": "find",
         oninput: (e) => { find = e.target.value; screen.redraw(); } }),
-      mine >= 0 ? h("ul", { class: "k-rolls mine", "aria-label": "내 팀" }, card(teams[mine], mine)) : null,
-      h("ul", { class: "k-rolls" }, teams.map((team, index) => card(team, index))));
+      mine >= 0 ? myCard() : null,
+      h("ul", { class: "k-rolls" }, teams.map(card)));
   }
 
   const screen = liveView(root, render);

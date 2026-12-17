@@ -52,44 +52,59 @@ function playerRows(rules) {
   return list.filter((row) => row.rank <= top);
 }
 
-function row(key, rank, cells, extra = "") {
+// 순위가 바뀐 팀은 1분 동안 "▲1"처럼 변동 폭을 보여 준다.
+const moves = new Map();
+
+function row(key, rank, name, cells, extra = "") {
   const before = lastRanks.get(key);
-  const move = before && rank && before !== rank ? (rank < before ? "up" : "down") : "";
-  return h("tr", { class: `${move} ${rank === 1 ? "first" : ""} ${extra}` },
-    h("td", { class: "place" }, rank ?? "서렌", move ? h("i", {}, move === "up" ? "▲" : "▼") : null), cells);
+  const changed = Boolean(before && rank && before !== rank);
+  if (changed) moves.set(key, { diff: before - rank, at: Date.now() });
+  const move = moves.get(key);
+  const badge = move && Date.now() - move.at < 60000
+    ? h("i", { class: `move ${move.diff > 0 ? "up" : "down"}` }, `${move.diff > 0 ? "▲" : "▼"}${Math.abs(move.diff)}`) : null;
+  return h("tr", { class: `${changed ? (rank < before ? "up" : "down") : ""} ${rank === 1 ? "first" : ""} ${extra}` },
+    h("td", { class: "place" }, rank ?? "서렌"), h("td", { class: "name" }, name, badge), cells);
 }
+
+const head = (columns) => h("thead", {}, h("tr", {}, columns.map(([text, cls]) => h("th", { class: cls }, text))));
 
 function draw() {
   if (!board) return;
   if (!match || !teams) return message("경기 대기 중");
   if (!["active", "ended"].includes(match.status)) return message("경기 대기 중");
   const ended = match.status === "ended";
-  const title = h("header", {}, h("b", {}, match.title), h("span", {}, ended ? "최종 결과" : showPlayers ? `개인 ${(METRICS[metric] || METRICS.kills)[0]} 순위` : "실시간 팀 순위"));
   const ranks = new Map();
   let table;
+  let note;
   if (showPlayers) {
     const [label] = METRICS[metric] || METRICS.kills;
-    table = h("table", {}, h("thead", {}, h("tr", {}, ["순위", "닉네임", "팀", label, "경기"].map((x) => h("th", {}, x)))),
+    note = ended ? "최종 결과" : `개인 ${label} 순위`;
+    table = h("table", {}, head([["순위", "place"], ["닉네임", "name"], ["팀", "sub"], ["경기", "extra"], [label, ""]]),
       h("tbody", {}, playerRows(match.rules).map((p) => {
         ranks.set(p.key, p.rank);
-        return row(p.key, p.rank, [h("td", { class: "name" }, p.name), h("td", { class: "sub" }, p.team), h("td", { class: "main" }, p.value), h("td", {}, p.rounds)]);
+        return row(p.key, p.rank, p.name, [h("td", { class: "sub" }, p.team), h("td", { class: "extra" }, p.rounds), h("td", { class: "main" }, p.value)]);
       })));
   } else {
     const list = rankTeams(teams, match.rules).slice(0, limit || undefined);
-    table = h("table", {}, h("thead", {}, h("tr", {}, ["순위", "팀", "점수/목표", "달성률", "치킨", "킬", "경기"].map((x) => h("th", {}, x)))),
+    const targets = [...new Set(list.map((item) => item.score.target))].sort((a, b) => a - b);
+    const rounds = Math.max(0, ...list.map((item) => item.score.rounds));
+    const goal = targets.length > 1 ? `${targets[0]}~${targets[targets.length - 1]}점` : `${targets[0] ?? 0}점`;
+    note = ended ? "최종 결과" : `목표 ${goal} · ${rounds}라운드 진행 중`;
+    table = h("table", {}, head([["순위", "place"], ["팀", "name"], ["목표까지", "bar"], ["치킨", "extra"], ["점수", ""]]),
       h("tbody", {}, list.map(({ team, score, rank }) => {
         ranks.set(team.id, rank);
-        return row(team.id, rank, [
-          h("td", { class: "name" }, team.name, score.reached && team.state !== "surrendered" ? h("em", {}, " 🎯 달성") : null),
-          h("td", { class: "main" }, score.score, h("small", {}, `/${score.target}`)),
-          h("td", {}, `${score.pct.toFixed(2)}%`), h("td", {}, score.chickens), h("td", {}, score.kills), h("td", {}, score.rounds)
+        const width = Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100));
+        return row(team.id, rank, [team.name, score.reached && team.state !== "surrendered" ? h("em", {}, "🎯 달성") : null], [
+          h("td", { class: "bar" }, h("div", { role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` }))),
+          h("td", { class: "extra" }, score.chickens),
+          h("td", { class: "main" }, score.score, targets.length > 1 ? h("small", {}, `/${score.target}`) : null)
         ], team.state === "surrendered" ? "out" : "");
       })));
   }
   lastRanks = new Map([...lastRanks, ...ranks]);
-  host.replaceChildren(title, table);
+  const title = `${match.title} ${ended ? "순위" : showPlayers ? "개인 순위" : "실시간 순위"}`;
+  host.replaceChildren(h("header", {}, h("h1", {}, title), h("span", {}, note)), table);
 }
-
 function watchMatch(id) {
   if (id === matchId) return;
   stops.forEach((stop) => stop());
@@ -98,6 +113,7 @@ function watchMatch(id) {
   match = null;
   teams = null;
   lastRanks = new Map();
+  moves.clear();
   if (!id) return draw();
   const fail = () => { match = null; teams = null; draw(); };
   stops = [
@@ -109,7 +125,7 @@ function watchMatch(id) {
   ];
 }
 
-if (mode === "rotate") setInterval(() => { showPlayers = !showPlayers; lastRanks = new Map(); draw(); }, seconds * 1000);
+if (mode === "rotate") setInterval(() => { showPlayers = !showPlayers; lastRanks = new Map(); moves.clear(); draw(); }, seconds * 1000);
 
 if (!channelId) message("주소에 채널 정보가 없습니다.");
 else {

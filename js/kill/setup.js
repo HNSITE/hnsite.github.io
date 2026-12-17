@@ -1,7 +1,7 @@
 // 회차 준비: ① 규칙 → ② 참가자 → ③ 팀 편성 → ④ 확인·시작
 
 import * as store from "./store.js";
-import { TEAM_SIZE, autoTeamName, newId, normalizeName, num, parseCount, teamBase } from "./calc.js";
+import { MODE_LABEL, TEAM_SIZE, autoTeamName, newId, normalizeName, num, parseCount, teamBase } from "./calc.js";
 import { autoAssign, fillRemaining, orderBySkill, seededRandom, splitSlots, spreadOf } from "./assign.js";
 import { rulesForm, rulesSummary } from "./forms.js";
 import { askText, button, dateText, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
@@ -437,6 +437,7 @@ export function setupView(app, root, { matchId }) {
     change();
   }
 
+  let moreOpen = false;
   const pick = (pid) => { picked = picked === pid ? null : pid; screen.redraw(); };
   const tierClass = (person) => (person.tierId ? `k-t${person.tierOrder % 6}` : "k-tn");
   const tierMark = (person) => (person.tierId ? person.tierName.match(/^\d+/)?.[0] || person.tierName.slice(0, 1) : "?");
@@ -497,7 +498,7 @@ export function setupView(app, root, { matchId }) {
         h("header", { title: `티어 합 ${base.goalSum} · 기준 ${base.base}${base.extra ? ` (보정 +${base.extra})` : ""} · 목표 ${base.target}` },
           team.name === `${t + 1}팀` ? null : h("i", {}, t + 1),
           h("button", { type: "button", class: "k-team-title", title: "팀 이름 바꾸기", onclick: () => rename(team.id) }, team.name),
-          h("b", {}, `${level === "high" ? "▲" : level === "low" ? "▼" : ""}${base.target}점`),
+          h("b", {}, `${level === "high" ? "▲" : level === "low" ? "▼" : ""}${base.goalSum}`),
           !count && d.teams.length > 1 ? button("✕", () => { d.teams.splice(t, 1); renameAuto(info()); change(); }, "ghost small", { title: "빈 팀 삭제", "aria-label": `${t + 1}번 팀 삭제` }) : null),
         team.slots.map((pid, s) => h("button", {
           type: "button",
@@ -521,25 +522,34 @@ export function setupView(app, root, { matchId }) {
         h("small", {}, spot ? "옮길 자리를 누르세요" : "넣을 자리를 누르세요"),
         spot ? button(d.teams[spot.t].pins[spot.s] ? "📌 고정 풀기" : "📌 자리 고정", () => { d.teams[spot.t].pins[spot.s] = !d.teams[spot.t].pins[spot.s]; change(); },
           "ghost small", { title: "랜덤 편성에서 이 자리를 그대로 둡니다", "aria-pressed": String(Boolean(d.teams[spot.t].pins[spot.s])) }) : null,
-        spot ? button("팀에서 빼기", () => { d.teams[spot.t].slots[spot.s] = null; d.teams[spot.t].pins[spot.s] = false; picked = null; renameAuto(info()); change(); }, "ghost small") : null,
+        spot ? button("팀에서 빼기", () => { d.teams[spot.t].slots[spot.s] = null; d.teams[spot.t].pins[spot.s] = false; picked = null; renameAuto(info()); change(); }, "ghost small out") : null,
         button("선택 해제", () => pick(picked), "ghost small")
       ]
-      : h("span", { class: "muted" }, "이름을 누른 뒤 팀 자리를 누르면 들어가고, 사람이 있으면 서로 바뀝니다. 팀 오른쪽은 목표 점수이며 ▲▼는 티어 합이 높거나 낮은 팀입니다."));
+      : h("span", { class: "muted" }, `이름을 누른 뒤 팀 자리를 누르면 들어가고, 사람이 있으면 서로 바뀝니다. 팀 오른쪽은 티어 점수 합이며${usual === null ? " 다른 팀보다" : ` 기준 ${usual}점보다`} 높으면 ▲, 낮으면 ▼입니다.`));
+
+    const full = d.teams.filter((team) => team.slots.every(Boolean)).map((team) => teamBase(snapshotPlayers(team, people), d.rules).goalSum);
+    const range = full.length ? (Math.min(...full) === Math.max(...full) ? `${full[0]}` : `${Math.min(...full)}~${Math.max(...full)}`) : "—";
 
     return h("div", {},
-      h("div", { class: "k-toolbar" },
-        button("⚖ 티어 균형 랜덤", () => autoFill(true), ""),
-        button("🎲 완전 랜덤", () => autoFill(false), ""),
-        button("남은 사람 채우기", fillLeft, "", { disabled: !left.length }),
-        button("+ 팀", () => { d.teams.push(emptyTeam()); renameAuto(info()); change(); }, "ghost"),
-        button("전부 비우기", () => { d.teams.forEach((team) => team.slots.forEach((_, s) => { if (!team.pins[s]) team.slots[s] = null; })); picked = null; renameAuto(info()); change(); }, "ghost"),
-        button("💰 경매 교체", auction, "ghost"),
-        button("경매 내역", auctionHistory, "ghost"),
+      h("div", { class: "k-toolbar k-team-bar" },
+        h("h2", {}, `${d.title || "팀짜기"} · ${MODE_LABEL[d.rules.mode]}`),
+        h("span", { class: "k-chip" }, `참가 ${chosen.length}명`),
+        h("span", { class: `k-chip ${left.length ? "warn" : "good"}` }, `남은 사람 ${left.length}명`),
+        h("span", { class: "k-chip", title: "가득 찬 팀의 티어 점수 합" }, `팀 점수 ${range}`),
         h("span", { class: "k-grow" }),
         h("input", { type: "search", class: "k-find", placeholder: "이름 찾기", "aria-label": "이름 찾기", value: find, "data-keep": "find",
           oninput: (e) => { find = e.target.value; screen.redraw(); } }),
-        h("span", { class: `k-chip ${left.length ? "warn" : "good"}` }, `남은 사람 ${left.length}명`),
-        h("span", { class: "k-chip" }, `${d.teams.length}팀 · 점수차 ${spreadOf(d.teams, people)}`)),
+        button("남은 사람 자동 배정", fillLeft, "", { disabled: !left.length }),
+        button("확인하고 시작", () => goStep(4), "ghost")),
+      h("details", { class: "k-more", open: moreOpen ? "" : null, ontoggle: (e) => { moreOpen = e.target.open; } },
+        h("summary", {}, "랜덤·경매·팀 추가"),
+        h("div", { class: "k-toolbar" },
+          button("⚖ 티어 균형 랜덤", () => autoFill(true), "ghost"),
+          button("🎲 완전 랜덤", () => autoFill(false), "ghost"),
+          button("💰 경매 교체", auction, "ghost"),
+          button("경매 내역", auctionHistory, "ghost"),
+          button("+ 팀", () => { d.teams.push(emptyTeam()); renameAuto(info()); change(); }, "ghost"),
+          button("전부 비우기", () => { d.teams.forEach((team) => team.slots.forEach((_, s) => { if (!team.pins[s]) team.slots[s] = null; })); picked = null; renameAuto(info()); change(); }, "ghost"))),
       h("div", { class: "k-builder" }, pool, h("div", { class: "k-board" }, pickBar, h("div", { class: "k-team-grid" }, cards))));
   }
 
