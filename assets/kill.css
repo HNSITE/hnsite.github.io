@@ -223,6 +223,8 @@ body[data-feature="kill"] .k-column textarea{resize:none}
 body[data-feature="kill"] .k-tier-edit input[type="number"]{width:72px}
 .k-map-edit .k-btn{margin:0}
 body[data-feature="kill"] .k-row select{width:auto}
+body[data-feature="kill"] .k-points input[type="number"]{width:84px;flex:0 0 84px}
+.k-points>.k-grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .k-board-name{width:170px;font-size:13px;font-weight:800}
 
 /* 창과 알림 */
