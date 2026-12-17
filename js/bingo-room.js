@@ -721,6 +721,9 @@ function renderRoomHeader() {
         manage.textContent=open?"참가자 관리 닫기":"참가자 관리";
         if(open&&!allUsers.length)await loadManageUsers();
       });
+      // 오른쪽에서 열린 창 안에서도 바로 닫을 수 있게 한다.
+      const closePanel=document.getElementById("closeParticipantsButton");
+      if(closePanel)closePanel.onclick=()=>{participantManagePanel.classList.add("hidden");manage.textContent="참가자 관리";};
       roomActions.appendChild(manage);
 
       // 자주 쓰는 초대는 메뉴 밖에 둔다.

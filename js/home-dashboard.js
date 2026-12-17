@@ -99,7 +99,8 @@ function watchMatch({ user, profile, context, match, rank }) {
       rank.classList.toggle("hidden", !rows.length);
       if (!rows.length) return;
       const podium = [2, 1, 3].map((place) => [place, rows.filter((row) => row.rank === place)]);
-      rank.replaceChildren(
+      // replaceChildren은 null을 "null" 글자로 넣으므로 빈 칸은 걸러낸다.
+      rank.replaceChildren(...[
         h("div", { class: "home-head" },
           h("div", {}, h("h2", {}, "지난 회차 결과"), h("p", { class: "home-title" }, `${last.title} · ${dayText(last.endedAt)}`)),
           h("a", { class: "home-link", href: `./kill.html#/match/${last.id}` }, "결과 보기 ›")),
@@ -108,7 +109,8 @@ function watchMatch({ user, profile, context, match, rank }) {
           h("b", {}, list.map((row) => row.name).join(", ") || "—"),
           h("small", {}, list[0] ? `${list[0].score}점` : "")))),
         mine ? h("p", { class: "home-mine" }, `내 팀 ${mine.name} · ${mine.rank ? `${mine.rank}위` : "서렌"} · ${mine.score}점`) : null,
-        rows.length > 3 ? rankList(rows, mine) : null);
+        rows.length > 3 ? rankList(rows, mine) : null
+      ].filter(Boolean));
       return;
     }
 
