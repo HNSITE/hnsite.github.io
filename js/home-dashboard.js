@@ -33,9 +33,18 @@ export function initHomeDashboard({ user, profile, context }) {
   const bingo = h("section", { class: "home-card home-bingo" });
   const rank = h("section", { class: "home-card home-rank hidden" });
   // 왼쪽은 내 것(내 팀, 내 빙고방), 오른쪽은 전체 순위.
+  root.classList.toggle("single", !(killOn && bingoOn));
   root.replaceChildren(
-    h("div", { class: "home-col" }, ...[killOn ? match : null, bingoOn ? bingo : null].filter(Boolean)),
-    h("div", { class: "home-col" }, ...[killOn ? rank : null].filter(Boolean)));
+    ...[killOn ? h("div", { class: "home-col" }, match, rank) : null,
+      bingoOn ? h("div", { class: "home-col" }, bingo) : null].filter(Boolean));
+
+  const today = new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
+  const subtitle = document.getElementById("homeSubtitle");
+  if (subtitle) subtitle.textContent = `${today} · ${context.channel?.name || "HNSITE"}`;
+  document.getElementById("homeActions")?.replaceChildren(...[
+    bingoOn ? h("a", { class: "page-button", href: "./bingo.html#create" }, "＋ 새 빙고방") : null,
+    killOn && isChannelManager(context) ? h("a", { class: "page-button primary", href: "./kill.html#/home" }, "킬내기 관리") : null
+  ].filter(Boolean));
 
   if (killOn) watchMatch({ user, profile, context, match, rank });
   if (bingoOn) loadBingo({ user, context, root: bingo });
@@ -69,22 +78,37 @@ function watchMatch({ user, profile, context, match, rank }) {
     const manager = isChannelManager(context);
     if (!active) {
       const last = data.matches.filter((m) => m.status === "ended" && m.result).sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0))[0];
+      const drafts = manager ? data.matches.filter((m) => m.status === "draft").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
       const rows = (last?.result.teams || []).map((t) => ({ ...t, members: t.players.map((p) => p.name).join(" · "), me: t.players.some((p) => p.pid === pid) }));
       const mine = rows.find((row) => row.me);
-      match.replaceChildren(
-        h("h2", {}, "킬내기"),
-        h("p", { class: "muted" }, "지금 진행 중인 회차가 없습니다."),
-        ...(last ? [
-          h("p", { class: "home-title" }, `지난 회차 · ${last.title} · ${dayText(last.endedAt)}`),
-          h("p", { class: "home-winner" }, `🏆 ${rows.filter((row) => row.rank === 1).map((row) => row.name).join(", ") || "우승 팀 없음"}`),
-          mine ? h("p", {}, `내 팀 ${mine.name} · ${mine.rank ? `${mine.rank}위` : "서렌"} · ${mine.score}점`) : null
-        ] : []).filter(Boolean),
-        manager ? h("a", { class: "home-main", href: "./kill.html#/home" }, "다음 회차 준비하기") : "",
-        h("a", { class: "home-link", href: "./kill.html#/record" }, "기록·전적 보기 ›"));
+      match.replaceChildren(...[
+        h("div", { class: "home-head" }, h("h2", {}, "킬내기"), h("a", { class: "home-link", href: "./kill.html#/record" }, "기록·전적 ›")),
+        h("div", { class: "home-idle" },
+          h("b", {}, "지금 진행 중인 회차가 없습니다"),
+          h("p", {}, manager
+            ? (drafts.length ? "준비하던 회차를 이어서 시작하거나 새로 만들 수 있습니다." : "참가자를 고르고 팀을 짜면 바로 시작할 수 있습니다.")
+            : "관리자가 회차를 시작하면 여기에 내 팀과 순위가 나타납니다."),
+          manager ? h("a", { class: "page-button primary", href: "./kill.html#/home" }, drafts.length ? "새 회차 만들기" : "다음 회차 준비하기") : null),
+        drafts.length ? h("div", { class: "home-list" },
+          h("p", { class: "home-title" }, `준비 중인 회차 ${drafts.length}개`),
+          drafts.slice(0, 3).map((m) => h("a", { class: "home-row", href: `./kill.html#/setup/${m.id}` },
+            h("b", {}, m.title),
+            h("span", {}, `${MODE_LABEL[m.rules.mode]} · 참가 ${m.candidates?.length || 0}명 · ${m.teams?.length || 0}팀`),
+            h("em", {}, "이어서 준비 ›")))) : null
+      ].filter(Boolean));
       rank.classList.toggle("hidden", !rows.length);
+      if (!rows.length) return;
+      const podium = [2, 1, 3].map((place) => [place, rows.filter((row) => row.rank === place)]);
       rank.replaceChildren(
-        h("div", { class: "home-head" }, h("h2", {}, "지난 회차 순위"), h("a", { class: "home-link", href: `./kill.html#/match/${last?.id}` }, "결과 보기 ›")),
-        rankList(rows, mine));
+        h("div", { class: "home-head" },
+          h("div", {}, h("h2", {}, "지난 회차 결과"), h("p", { class: "home-title" }, `${last.title} · ${dayText(last.endedAt)}`)),
+          h("a", { class: "home-link", href: `./kill.html#/match/${last.id}` }, "결과 보기 ›")),
+        h("div", { class: "home-podium" }, podium.map(([place, list]) => h("div", { class: `place p${place}` },
+          h("span", {}, place === 1 ? "🏆 1위" : `${place}위`),
+          h("b", {}, list.map((row) => row.name).join(", ") || "—"),
+          h("small", {}, list[0] ? `${list[0].score}점` : "")))),
+        mine ? h("p", { class: "home-mine" }, `내 팀 ${mine.name} · ${mine.rank ? `${mine.rank}위` : "서렌"} · ${mine.score}점`) : null,
+        rows.length > 3 ? rankList(rows, mine) : null);
       return;
     }
 
@@ -160,13 +184,16 @@ async function loadBingo({ user, context, root }) {
 
     if (!open.length) {
       root.replaceChildren(
-        h("h2", {}, "내 빙고방"),
-        h("p", { class: "muted" }, "참여 중인 빙고방이 없습니다."),
-        h("a", { class: "home-link", href: "./bingo.html" }, "빙고 보러 가기 ›"));
+        h("div", { class: "home-head" }, h("h2", {}, "내 빙고방"), h("a", { class: "home-link", href: "./bingo.html" }, "빙고 목록 ›")),
+        h("div", { class: "home-idle" },
+          h("span", { class: "empty-art", "aria-hidden": "true" }, Array.from({ length: 9 }, () => h("i", {}))),
+          h("b", {}, "참여 중인 빙고방이 없습니다"),
+          h("p", {}, "방을 만들면 참가자와 함께 칸을 체크할 수 있어요."),
+          h("a", { class: "page-button primary", href: "./bingo.html#create" }, "빙고방 만들기")));
       return;
     }
 
-    const items = await Promise.all(open.slice(0, 3).map(async (room) => {
+    const items = await Promise.all(open.slice(0, 5).map(async (room) => {
       const board = await getDoc(doc(db, ...channel, "bingoBoards", room.id)).catch(() => null);
       const progress = boardProgress(room, board?.exists() ? board.data() : null);
       return h("a", {
@@ -182,7 +209,7 @@ async function loadBingo({ user, context, root }) {
       h("em", { "aria-hidden": "true" }, "›"));
     }));
     root.replaceChildren(
-      h("div", { class: "home-head" }, h("h2", {}, "내 빙고방"), h("a", { class: "home-link", href: "./bingo.html" }, open.length > 3 ? `전체 ${open.length}개 ›` : "전체 ›")),
+      h("div", { class: "home-head" }, h("h2", {}, "내 빙고방"), h("a", { class: "home-link", href: "./bingo.html" }, open.length > 5 ? `전체 ${open.length}개 ›` : "전체 ›")),
       ...items);
   } catch (error) {
     console.error("홈 빙고방 조회 실패", error);

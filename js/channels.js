@@ -56,7 +56,7 @@ import {
 } from "./topbar-menu.js";
 
 
-const CHANNEL_PAGE_SIZE = 8;
+const CHANNEL_PAGE_SIZE = 12;
 const JOINED_PAGE_SIZE = 8;
 const REQUEST_PAGE_SIZE = 10;
 
@@ -563,6 +563,36 @@ function renderFavoriteChannels() {
 }
 
 
+/* 채널 카드 한 장: 첫 글자(또는 사진), 이름, 내 역할, 쓰는 기능. 카드 어디를 눌러도 입장한다. */
+function buildChannelCard({ name, photoURL, owned, subtitle, tags }) {
+  const card = document.createElement("article");
+  card.className = `ch-card${owned ? " owned" : ""}`;
+
+  const tone = [...String(name)].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 6;
+  card.innerHTML = `
+    <div class="ch-top">
+      ${photoURL
+        ? `<img class="ch-avatar" src="${escapeHtml(photoURL)}" alt="" />`
+        : `<span class="ch-avatar tone${tone}" aria-hidden="true">${escapeHtml([...String(name).trim()][0] || "H")}</span>`}
+      <div class="ch-title">
+        <h3>${escapeHtml(name)}</h3>
+        <p>${escapeHtml(subtitle)}</p>
+      </div>
+    </div>
+    <div class="ch-bottom">
+      <div class="ch-tags">${tags.filter(Boolean).map(([label, kind]) => `<span class="tag ${kind}">${escapeHtml(label)}</span>`).join("")}</div>
+      <div class="channel-card-actions"></div>
+    </div>
+  `;
+
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("button, a")) return;
+    card.querySelector(".select-channel-button")?.click();
+  });
+
+  return card;
+}
+
 /* =========================================================
    가입/소유 채널 카드
 ========================================================= */
@@ -600,74 +630,26 @@ function makeMembershipCard(
     );
 
 
-  const card =
-    document.createElement(
-      "article"
-    );
+  const channelData = item.channel || {};
+  const roleText = {
+    owner: "소유자",
+    admin: "관리자",
+    member: "멤버",
+    developer: "개발자 권한"
+  }[item.role] || "멤버";
 
-
-  card.className =
-    `panel channel-card${
-      owned
-        ? " owned-channel-card"
-        : ""
-    }`;
-
-
-  card.innerHTML = `
-    <div class="channel-card-head">
-
-      ${
-        photoURL
-          ? `
-            <img
-              class="channel-card-image"
-              src="${escapeHtml(photoURL)}"
-              alt="${escapeHtml(name)} 대표 이미지"
-            />
-          `
-          : `
-            <div
-              class="channel-card-image channel-card-image-empty"
-            >
-              H
-            </div>
-          `
-      }
-
-      <div class="channel-card-info">
-
-        ${
-          owned
-            ? `
-              <span class="owned-channel-badge">
-                내 채널
-              </span>
-            `
-            : ""
-        }
-
-        ${
-          status === "pending"
-            ? `
-              <span class="pending-channel-badge">
-                승인 대기
-              </span>
-            `
-            : ""
-        }
-
-        <h2>
-          ${escapeHtml(name)}
-        </h2>
-
-      </div>
-
-    </div>
-
-    <div class="channel-card-actions"></div>
-  `;
-
+  const card = buildChannelCard({
+    name,
+    photoURL,
+    owned,
+    subtitle: status === "pending" ? "가입 승인을 기다리는 중" : owned ? "내가 운영하는 채널" : roleText,
+    tags: [
+      owned ? ["내 채널", ""] : null,
+      status === "pending" ? ["승인 대기", "warn"] : null,
+      channelData.bingoEnabled ? ["빙고", "plain"] : null,
+      channelData.killEnabled ? ["킬내기", "plain"] : null
+    ]
+  });
 
   const actions =
     card.querySelector(
@@ -675,7 +657,7 @@ function makeMembershipCard(
     );
 
   if (approved) {
-    card.querySelector(".channel-card-head")?.appendChild(
+    card.querySelector(".ch-top")?.appendChild(
       makeFavoriteButton(
         channelId,
         name
@@ -1636,58 +1618,20 @@ function renderDirectoryChannels() {
   pageItems.forEach(
     (channel) => {
 
-      const card =
-        document.createElement(
-          "article"
-        );
+      const full = developer
+        ? memberships.find((item) => membershipChannelId(item) === channel.id)?.channel || {}
+        : {};
 
-
-      card.className =
-        "panel channel-card";
-
-
-      card.innerHTML = `
-        <div class="channel-card-head">
-
-          ${
-            channel.photoURL
-              ? `
-                <img
-                  class="channel-card-image"
-                  src="${escapeHtml(
-                    channel.photoURL
-                  )}"
-                  alt="${escapeHtml(
-                    channel.name ||
-                    "채널"
-                  )} 대표 이미지"
-                />
-              `
-              : `
-                <div
-                  class="channel-card-image channel-card-image-empty"
-                >
-                  H
-                </div>
-              `
-          }
-
-          <div class="channel-card-info">
-
-            <h2>
-              ${escapeHtml(
-                channel.name ||
-                "HNSITE 채널"
-              )}
-            </h2>
-
-          </div>
-
-        </div>
-
-        <div class="channel-card-actions"></div>
-      `;
-
+      const card = buildChannelCard({
+        name: channel.name || "HNSITE 채널",
+        photoURL: channel.photoURL,
+        owned: false,
+        subtitle: developer ? "" : "가입 신청 후 승인되면 입장할 수 있어요",
+        tags: [
+          full.bingoEnabled ? ["빙고", "plain"] : null,
+          full.killEnabled ? ["킬내기", "plain"] : null
+        ]
+      });
 
       const actions =
         card.querySelector(
@@ -1695,7 +1639,7 @@ function renderDirectoryChannels() {
         );
 
       if (developer) {
-        card.querySelector(".channel-card-head")?.appendChild(
+        card.querySelector(".ch-top")?.appendChild(
           makeFavoriteButton(
             channel.id,
             channel.name || "채널"
@@ -2953,6 +2897,18 @@ async function requestChannelCreation() {
     return;
   }
 
+  const confirmed = await showConfirm(
+    "새 채널을 만들어 달라고 개발자에게 신청합니다. 승인되면 내 채널이 생깁니다.",
+    {
+      title: "채널 생성 신청",
+      confirmText: "신청하기"
+    }
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
 
   requestChannelCreationButton.disabled =
     true;
@@ -3888,6 +3844,14 @@ onAuthStateChanged(
           "hidden",
           developer
         );
+
+
+      const headCreateChannel = document.getElementById("headCreateChannelButton");
+      headCreateChannel.classList.toggle("hidden", !developer);
+      headCreateChannel.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openCreateChannelButton.click();
+      });
 
 
       if (developer) {

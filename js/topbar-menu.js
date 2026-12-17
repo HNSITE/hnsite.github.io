@@ -107,6 +107,7 @@ function activeKey() {
   if (path === "bingo.html" || path === "bingo-room.html") return "bingo";
   if (path === "kill.html") return "kill";
   if (path === "app.html") return "app";
+  if (path === "channels.html") return "channels";
   return "";
 }
 
@@ -299,12 +300,16 @@ function renderPrimaryLinks() {
 
   // 위 메뉴에는 화면으로 이동하는 항목만 둔다. '내 정보'는 오른쪽 내 이름 메뉴에 있다.
   const pages = links.filter((item) => item.key !== "me");
+  // 채널을 고르는 화면에는 채널 기능 메뉴가 없으므로 현재 위치만 보여 준다.
+  if (!pages.length && currentPathName() === "channels.html") {
+    pages.push({ href: "./channels.html", label: "채널", key: "channels" });
+  }
   container.innerHTML = pages
     .map((item) => `
       <a
         class="topbar-primary-link${active === item.key ? " active" : ""}"
         href="${item.href}"
-      >${escapeHtml(item.label)}</a>
+      ><svg aria-hidden="true" viewBox="0 0 24 24">${NAV_ICONS[item.key]}</svg>${escapeHtml(item.label)}</a>
     `)
     .join("");
 
@@ -316,7 +321,8 @@ const NAV_ICONS = {
   app: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',
   bingo: '<path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18"/>',
   kill: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>',
-  me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'
+  me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  channels: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>'
 };
 
 // 휴대폰에서 화면 아래에 두는 메뉴. 내용은 위 메뉴와 같다.
