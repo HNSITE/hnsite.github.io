@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#7d65ce" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./assets/styles.css" />
+  <link rel="stylesheet" href="./assets/design.css" />
 </head>
 <body class="app-page bingo-room-page">
   <header class="topbar app-topbar">
@@ -25,20 +26,23 @@
     </section>
 
     <div id="roomContent" class="hidden">
-      <section class="panel room-title-panel">
-        <div class="room-title-main">
-          <div>
-            <p class="eyebrow">BINGO ROOM</p>
-            <h1 id="roomTitle">빙고</h1>
-            <p id="roomMeta" class="muted"></p>
+      <div class="room-head">
+        <a class="room-back" href="./bingo.html" aria-label="빙고 목록으로">‹</a>
+        <h1 id="roomTitle">빙고</h1>
+        <details id="roomMenu" class="room-menu">
+          <summary aria-label="방 메뉴">⋯</summary>
+          <div class="room-menu-list">
+            <div id="roomActions" class="room-actions"></div>
+            <button id="selectAllCellsButton" class="secondary" type="button">전체 선택</button>
+            <button id="clearAllCellsButton" class="danger-outline" type="button">전체 해제</button>
+            <button id="chickenHistoryButton" class="secondary" type="button">치킨 기록</button>
           </div>
-          <div id="roomActions" class="room-actions"></div>
-        </div>
-        <p id="roomMessage" class="message room-inline-message"></p>
-        <div id="roomClosedNotice" class="room-closed-notice hidden">종료된 빙고방입니다. 결과만 확인할 수 있습니다.</div>
-        <div id="roomPresenceSummary" class="room-presence-summary">접속 상태 확인 중...</div>
+        </details>
+      </div>
+      <p id="roomMessage" class="message room-inline-message"></p>
+      <div id="roomClosedNotice" class="room-closed-notice hidden">종료된 빙고방입니다. 결과만 확인할 수 있습니다.</div>
 
-        <div id="participantManagePanel" class="room-participant-inline hidden">
+        <div id="participantManagePanel" class="panel room-participant-inline hidden">
           <div class="section-title-row participant-inline-head">
             <div>
               <p class="eyebrow">MANAGER</p>
@@ -69,7 +73,6 @@
             </section>
           </div>
         </div>
-      </section>
 
       <section id="resultSummaryPanel" class="panel result-summary-panel hidden">
         <div class="section-title-row">
@@ -79,45 +82,27 @@
         <div id="resultSummaryGrid" class="result-summary-grid"></div>
       </section>
 
-      <section class="panel bingo-board-panel">
-        <div class="section-title-row bingo-board-title-row">
-          <h2>빙고판</h2>
-          <span id="boardPermission" class="access-pill"></span>
-        </div>
+      <div class="room-layout">
+        <section class="room-board" aria-label="빙고판">
+          <p class="room-score">
+            <strong><span id="completedBingoCount">0</span>줄 완성</strong>
+            <span><span id="checkedCellCount">0 / 0</span>칸</span>
+            <span id="roomPresenceSummary">접속 확인 중...</span>
+            <span id="remainingCellCount" class="hidden">0</span>
+          </p>
+          <div class="board-scroll-wrap">
+            <div id="bingoBoard" class="bingo-board" aria-label="빙고판"></div>
+          </div>
+        </section>
 
-        <div class="bingo-status-grid" aria-label="빙고 진행 현황">
-          <div class="bingo-status-card">
-            <span>완성 빙고</span>
-            <strong><span id="completedBingoCount">0</span>줄</strong>
+        <aside class="room-side">
+          <div class="room-chicken">
+            <b>먹은 치킨</b>
+            <button id="decreaseChickenButton" class="secondary" type="button" aria-label="치킨 하나 빼기">−</button>
+            <strong id="chickenCount" aria-live="polite">0</strong>
+            <button id="increaseChickenButton" class="secondary" type="button" aria-label="치킨 하나 더하기">+</button>
           </div>
-          <div class="bingo-status-card">
-            <span>체크된 칸</span>
-            <strong id="checkedCellCount">0 / 0</strong>
-          </div>
-          <div class="bingo-status-card">
-            <span>남은 칸</span>
-            <strong><span id="remainingCellCount">0</span>칸</strong>
-          </div>
-          <div class="bingo-status-card chicken-status-card">
-            <span>총 치킨</span>
-            <strong><span id="chickenCount">0</span>치킨</strong>
-          </div>
-        </div>
-
-        <div class="bingo-board-toolbar">
-          <div class="bingo-toolbar-group">
-            <span class="bingo-toolbar-label">빙고판</span>
-            <button id="selectAllCellsButton" class="secondary compact-button" type="button">전체 선택</button>
-            <button id="clearAllCellsButton" class="danger-outline compact-button" type="button">전체 해제</button>
-            <button id="undoBoardButton" class="secondary compact-button" type="button" disabled>실행 취소</button>
-          </div>
-          <div class="bingo-toolbar-group chicken-toolbar-group">
-            <span class="bingo-toolbar-label">먹은 치킨 수량</span>
-            <button id="decreaseChickenButton" class="secondary compact-button chicken-step-button" type="button">-1</button>
-            <button id="increaseChickenButton" class="secondary compact-button chicken-step-button" type="button">+1</button>
-            <button id="chickenHistoryButton" class="secondary compact-button" type="button">치킨 기록</button>
-          </div>
-        </div>
+          <button id="undoBoardButton" class="secondary room-undo" type="button" disabled>↩ 방금 누른 칸 되돌리기</button>
 
         <div id="chickenHistoryPanel" class="chicken-history-panel hidden">
           <div class="chicken-history-head">
@@ -130,11 +115,14 @@
           <div id="chickenHistoryList" class="chicken-history-list"></div>
         </div>
 
-        <p class="board-mobile-hint">큰 빙고판은 좌우로 움직여 전체 칸을 확인할 수 있습니다.</p>
-        <div class="board-scroll-wrap">
-          <div id="bingoBoard" class="bingo-board" aria-label="빙고판"></div>
-        </div>
-      </section>
+          <section class="room-people" aria-labelledby="roomPeopleTitle">
+            <h2 id="roomPeopleTitle">지금 접속 중</h2>
+            <ul id="roomPeople"></ul>
+          </section>
+          <p id="roomMeta" class="muted"></p>
+          <span id="boardPermission" class="access-pill"></span>
+        </aside>
+      </div>
     </div>
   </main>
 

@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#7d65ce" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./assets/styles.css" />
+  <link rel="stylesheet" href="./assets/design.css" />
 </head>
 <body class="app-page">
   <header class="topbar app-topbar">
@@ -25,35 +26,12 @@
     </section>
 
     <div id="bingoContent" class="hidden">
-      <section class="bingo-lobby-hero">
-        <div>
-          <p class="eyebrow">BINGO</p>
-          <h1>빙고</h1>
-          
-        </div>
-        <a class="secondary-link-button" href="./app.html">메인으로</a>
-      </section>
-
-      <section id="currentRoomPanel" class="panel current-room-panel">
-        <div class="section-title-row">
-          <div>
-            <p class="eyebrow">MY ROOM</p>
-            <h2>내 빙고방 현황</h2>
-          </div>
-          <span id="bingoPermissionBadge" class="access-pill"></span>
-        </div>
-        <div id="currentRoomContent" class="current-room-empty">
-          빙고방 현황을 불러오는 중입니다.
-        </div>
-      </section>
-
-      <section class="panel lobby-action-panel">
-        <div class="lobby-action-buttons">
-          <button id="showCreateButton" type="button">생성하기</button>
-          <button id="showJoinButton" type="button" class="secondary">참가하기</button>
-        </div>
-        <p id="lobbyMessage" class="message"></p>
-      </section>
+      <div class="lobby-head">
+        <h1>빙고</h1>
+        <span id="bingoPermissionBadge" class="access-pill hidden"></span>
+        <button id="refreshRoomsButton" class="secondary compact-button" type="button">새로고침</button>
+      </div>
+      <p id="lobbyMessage" class="message"></p>
 
       <section id="createPanel" class="panel hidden">
         <div class="section-title-row">
@@ -209,35 +187,33 @@
         </form>
       </section>
 
-      <section id="joinPanel" class="panel hidden">
-        <div class="section-title-row">
-          <div>
-            <p class="eyebrow">JOIN</p>
-            <h2>참가 가능한 빙고</h2>
+      <section id="joinPanel" class="hidden">
+        <div id="roomList" class="lobby-rooms"></div>
+        <details class="room-filter">
+          <summary>방 검색·정렬</summary>
+          <div class="room-list-toolbar">
+            <input id="roomSearch" type="search" placeholder="방 이름 또는 방장 검색" autocomplete="off" />
+            <select id="roomStatusFilter" aria-label="방 상태 필터">
+              <option value="all">전체 상태</option>
+              <option value="active">진행 중</option>
+              <option value="closed">종료</option>
+            </select>
+            <select id="roomTypeFilter" aria-label="빙고 종류 필터">
+              <option value="all">전체 종류</option>
+              <option value="number">숫자</option>
+              <option value="alphabet">알파벳</option>
+              <option value="text">자유 텍스트</option>
+            </select>
+            <select id="roomSort" aria-label="방 정렬">
+              <option value="recent">최근 사용 순</option>
+              <option value="name">이름 순</option>
+              <option value="created">생성일 순</option>
+            </select>
           </div>
-          <button id="refreshRoomsButton" class="secondary compact-button" type="button">새로고침</button>
-        </div>
-        <div class="room-list-toolbar">
-          <input id="roomSearch" type="search" placeholder="방 이름 또는 방장 검색" autocomplete="off" />
-          <select id="roomStatusFilter" aria-label="방 상태 필터">
-            <option value="all">전체 상태</option>
-            <option value="active">진행 중</option>
-            <option value="closed">종료</option>
-          </select>
-          <select id="roomTypeFilter" aria-label="빙고 종류 필터">
-            <option value="all">전체 종류</option>
-            <option value="number">숫자</option>
-            <option value="alphabet">알파벳</option>
-            <option value="text">자유 텍스트</option>
-          </select>
-          <select id="roomSort" aria-label="방 정렬">
-            <option value="recent">최근 사용 순</option>
-            <option value="name">이름 순</option>
-            <option value="created">생성일 순</option>
-          </select>
-        </div>
-        <div id="roomList" class="bingo-room-list"></div>
+        </details>
       </section>
+
+      <button id="showCreateButton" type="button" class="lobby-create">+ 새 빙고방 만들기</button>
     </div>
   </main>
 
