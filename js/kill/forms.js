@@ -32,7 +32,8 @@ export function rulesForm(rules, onChange, { locked = false } = {}) {
 
   function draw() {
     const rotation = rules.rotation;
-    root.replaceChildren(
+    // 조건에 따라 빠지는 항목이 있어 걸러낸다(그대로 넣으면 "null"이 글자로 보인다).
+    root.replaceChildren(...[
       h("div", { class: "k-field" }, h("span", {}, "경기 방식"),
         h("div", { class: "k-seg" }, Object.entries(MODE_LABEL).map(([id, label]) =>
           button(label, () => set("mode", id, true), rules.mode === id ? "on" : "", { disabled: locked })))),
@@ -60,7 +61,7 @@ export function rulesForm(rules, onChange, { locked = false } = {}) {
           PRESETS.map(([label, value]) => button(label, () => set("rotation", value.split(","), true), rotation.join() === value ? "on small" : "ghost small"))),
         h("small", {}, `예) 1라운드부터 ${Array.from({ length: 8 }, (_, i) => GROUP_SHORT[rotation[i % rotation.length]]).join(" → ")} …`)),
       toggle("배틀로얄 맵 중복 허용", "dupAllowed", "끄면 같은 주기에 같은 맵을 고를 때 경고만 표시")
-    );
+    ].filter(Boolean));
   }
 
   draw();

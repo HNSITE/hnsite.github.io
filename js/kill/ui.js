@@ -112,27 +112,71 @@ export function download(name, text) {
   setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
 }
 
+// 검색칸은 화면에서 떼지 않고 주변만 바꾼다. 떼었다 다시 만들면 한글 조합이 깨진다.
+function patch(parent, nodes, active, selector) {
+  const at = nodes.findIndex((node) => node instanceof Element && (node.matches(selector) || node.querySelector(selector)));
+  const current = [...parent.children].find((child) => child.contains(active));
+  if (at < 0 || !current || current.tagName !== nodes[at].tagName) return false;
+  [...parent.childNodes].forEach((child) => { if (child !== current) child.remove(); });
+  current.before(...nodes.slice(0, at));
+  current.after(...nodes.slice(at + 1));
+  if (current === active) {
+    if (active.value !== nodes[at].value) active.value = nodes[at].value;
+    return true;
+  }
+  current.className = nodes[at].className;
+  if (!patch(current, [...nodes[at].childNodes], active, selector)) {
+    current.replaceWith(nodes[at]);
+    nodes[at].querySelector(selector)?.focus();
+  }
+  return true;
+}
+
 // 입력 중에는 다시 그리지 않고, 포커스가 빠지면 최신 상태로 그린다.
 export function liveView(root, render) {
   let waiting = false;
+  let pressed = false;
+  let due = false;
+  let timer = 0;
+
   const typing = () => {
     const active = document.activeElement;
-    return root.contains(active) && (active.tagName === "TEXTAREA" || (active.tagName === "INPUT" && !["checkbox", "radio", "button"].includes(active.type)));
+    if (!root.contains(active)) return false;
+    // 닉네임 추가칸은 Enter 뒤 비어 있으면 바로 그려야 방금 넣은 이름이 보인다.
+    if (active.tagName === "TEXTAREA") return !(active.dataset.keep && active.value === "");
+    return active.tagName === "INPUT" && !["checkbox", "radio", "button"].includes(active.type);
   };
   const draw = () => {
     waiting = false;
+    due = false;
     const active = document.activeElement;
-    const keep = root.contains(active) ? active.dataset.keep : null;
-    root.replaceChildren(...[render()].flat(Infinity).filter(Boolean));
-    if (keep) root.querySelector(`[data-keep="${keep}"]`)?.focus();
+    const selector = root.contains(active) && active.dataset.keep ? `[data-keep="${active.dataset.keep}"]` : null;
+    const nodes = [render()].flat(Infinity).filter(Boolean);
+    if (selector && active.type === "search" && patch(root, nodes, active, selector)) return;
+    root.replaceChildren(...nodes);
+    if (selector) root.querySelector(selector)?.focus();
   };
-  const onBlur = () => setTimeout(() => { if (waiting && !typing()) draw(); }, 120);
+  // 누르는 도중이나 Tab으로 옮겨 가는 도중에 화면을 바꾸면 클릭과 커서가 사라진다. 끝난 뒤에 그린다.
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (pressed) due = true; else draw(); }, 0);
+  };
+  // 선택 상자는 펼쳐지면 pointerup이 오지 않을 수 있어 "누르는 중"으로 치지 않는다.
+  const onDown = (event) => { pressed = !event.target.closest?.("select"); };
+  const onUp = () => { pressed = false; if (due) soon(); };
+  const onBlur = () => setTimeout(() => { if (waiting && !typing()) soon(); }, 120);
+  const listeners = [["pointerdown", onDown], ["pointerup", onUp], ["pointercancel", onUp]];
+  listeners.forEach(([type, handler]) => document.addEventListener(type, handler, true));
   root.addEventListener("focusout", onBlur);
   draw();
   return {
-    update: () => { if (typing()) waiting = true; else draw(); },
-    redraw: draw,
-    destroy: () => root.removeEventListener("focusout", onBlur)
+    update: () => { if (typing()) waiting = true; else soon(); },
+    redraw: soon,
+    destroy: () => {
+      clearTimeout(timer);
+      root.removeEventListener("focusout", onBlur);
+      listeners.forEach(([type, handler]) => document.removeEventListener(type, handler, true));
+    }
   };
 }
 

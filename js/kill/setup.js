@@ -147,10 +147,11 @@ export function setupView(app, root, { matchId }) {
       unknown = lines.filter((line) => !index.has(normalizeName(line)));
       const inactive = found.filter((pid) => app.roster[pid].active === false);
       found = found.filter((pid) => app.roster[pid].active !== false);
-      result.replaceChildren(
+      result.replaceChildren(...[
         h("p", {}, `✅ 선택할 인원 ${found.length}명`, h("small", {}, ` ${found.map((pid) => app.roster[pid].name).join(", ")}`)),
         inactive.length ? h("p", {}, `⏸ 비활성 ${inactive.length}명(제외): ${inactive.map((pid) => app.roster[pid].name).join(", ")}`) : null,
-        unknown.length ? h("div", {}, h("p", {}, `❓ 명단에 없음 ${unknown.length}명: ${unknown.join(", ")}`), field("아래 티어로 새로 등록해서 선택", tierSelect)) : null);
+        unknown.length ? h("div", {}, h("p", {}, `❓ 명단에 없음 ${unknown.length}명: ${unknown.join(", ")}`), field("아래 티어로 새로 등록해서 선택", tierSelect)) : null
+      ].filter(Boolean));
     };
     box.addEventListener("input", check);
     modal({ title: "닉네임 일괄 선택", body: [box, result], actions: [{ label: "선택에 추가", run: async () => {
@@ -220,7 +221,11 @@ export function setupView(app, root, { matchId }) {
             oninput: (e) => { search = e.target.value; screen.redraw(); },
             onkeydown: (e) => {
               if (e.key !== "Enter" || e.isComposing) return;
-              const exact = active.find(([, p]) => normalizeName(p.name) === normalizeName(search)) || (active.filter(matches).length === 1 ? active.filter(matches)[0] : null);
+              // 검색칸은 다시 만들지 않고 계속 쓰므로, 명단은 누른 시점에 새로 읽는다.
+              const key = normalizeName(search);
+              const everyone = Object.entries(app.roster).filter(([, p]) => p.active !== false);
+              const near = key ? everyone.filter(([, p]) => [p.name, ...(p.prev || [])].some((n) => normalizeName(n).includes(key))) : [];
+              const exact = everyone.find(([, p]) => normalizeName(p.name) === key) || (near.length === 1 ? near[0] : null);
               if (!exact) return toast("정확히 일치하는 참가자가 없습니다.", "error");
               search = "";
               toggle(exact[0], true);
@@ -230,7 +235,7 @@ export function setupView(app, root, { matchId }) {
         active.length ? groups : h("p", { class: "k-empty" }, "참가자가 없습니다. ‘닉네임 붙여넣기’로 바로 등록할 수 있습니다.")),
       h("aside", { class: "panel" },
         h("h3", {}, `참가 ${d.candidates.length}명`),
-        needPoints.length ? h("div", {}, h("h4", {}, "미배정 인원 점수"), needPoints.map((pid) => h("div", { class: "k-row" },
+        needPoints.length ? h("div", {}, h("h4", {}, "미배정 인원 점수"), needPoints.map((pid) => h("div", { class: "k-row k-points" },
           h("span", { class: "k-grow" }, people[pid].name), point(pid, "goal", "목표"), point(pid, "death", "사망")))) : null,
         h("h4", {}, "같은 팀 묶음"),
         d.groups.length ? d.groups.map((group, i) => h("div", { class: "k-row" },
