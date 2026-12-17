@@ -1,0 +1,198 @@
+// 자리별 티어 분류와 팀 자동 편성. 순수 함수만 둔다.
+// info[pid] = { name, tierId, tierOrder, goal, death }
+
+import { TEAM_SIZE, num } from "./calc.js";
+
+export function seededRandom(seed) {
+  let state = seed >>> 0 || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffled(list, random) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// 상위 티어부터. 같은 티어 안은 무작위. 미배정은 목표 점수가 가장 가까운 티어 뒤에 둔다.
+export function orderBySkill(pids, info, tiers, random) {
+  const nearest = (goal) => {
+    let best = 0;
+    tiers.forEach((tier, i) => {
+      if (Math.abs(num(tier.goal) - goal) < Math.abs(num(tiers[best].goal) - goal)) best = i;
+    });
+    return best;
+  };
+  const key = new Map();
+  for (const pid of shuffled(pids, random)) {
+    const person = info[pid] || {};
+    const position = tiers.findIndex((tier) => tier.id === person.tierId);
+    if (position >= 0) key.set(pid, [position, 0, 0]);
+    else key.set(pid, [tiers.length ? nearest(num(person.goal)) : 0, 1, -num(person.goal)]);
+  }
+  return [...key.keys()].sort((a, b) => {
+    const x = key.get(a);
+    const y = key.get(b);
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
+}
+
+// F명을 size개의 자리 후보군으로 나눈다. 나머지는 앞 자리부터 한 명씩.
+export function splitSlots(ordered, size) {
+  const base = Math.floor(ordered.length / size);
+  const rest = ordered.length % size;
+  const classes = [];
+  let start = 0;
+  for (let i = 0; i < size; i += 1) {
+    const count = base + (i < rest ? 1 : 0);
+    classes.push(ordered.slice(start, start + count));
+    start += count;
+  }
+  return classes;
+}
+
+export function spreadOf(teams, info) {
+  const sums = teams
+    .filter((team) => team.slots.some(Boolean))
+    .map((team) => team.slots.reduce((sum, pid) => sum + (pid ? num(info[pid]?.goal) : 0), 0));
+  if (sums.length < 2) return 0;
+  return Math.max(...sums) - Math.min(...sums);
+}
+
+/**
+ * @returns {{teams: Array<{slots: (string|null)[], pins: boolean[]}>, errors: string[], classes: string[][]}}
+ */
+export function autoAssign({ mode, candidates, order, groups = [], teams = [], info, balance, random = Math.random, relax = false }) {
+  const size = TEAM_SIZE[mode];
+  const chosen = new Set(candidates);
+  const errors = [];
+  const liveGroups = groups
+    .map((group) => group.members.filter((pid) => chosen.has(pid)))
+    .filter((members) => members.length >= 2);
+  for (const members of liveGroups) {
+    if (members.length > size) errors.push(`묶음 인원(${members.length}명)이 정원 ${size}명을 넘습니다.`);
+  }
+
+  const grouped = new Set(liveGroups.flat());
+  const general = order.filter((pid) => chosen.has(pid) && !grouped.has(pid));
+  const classes = splitSlots(general, size);
+
+  const pinned = [];
+  teams.forEach((team, t) => {
+    team.slots.forEach((pid, s) => {
+      if (pid && team.pins?.[s] && chosen.has(pid) && s < size) pinned.push({ pid, t, s });
+    });
+  });
+
+  const count = Math.max(
+    Math.ceil(chosen.size / size),
+    liveGroups.length,
+    pinned.reduce((max, pin) => Math.max(max, pin.t + 1), 0)
+  );
+  const result = Array.from({ length: count }, (_, t) => ({
+    slots: Array(size).fill(null),
+    pins: Array.from({ length: size }, (_, s) => Boolean(teams[t]?.pins?.[s] && teams[t]?.slots[s] && chosen.has(teams[t].slots[s])))
+  }));
+  for (const pin of pinned) result[pin.t].slots[pin.s] = pin.pid;
+  if (errors.length) return { teams: result, errors, classes };
+
+  const placed = new Set(pinned.map((pin) => pin.pid));
+  const waiting = classes.map((list) => list.filter((pid) => !placed.has(pid)));
+
+  // 묶음: 고정된 사람이 있는 팀, 없으면 아직 묶음이 없는 팀
+  const groupTeams = new Map();
+  const taken = new Set();
+  liveGroups.forEach((members, g) => {
+    const homes = new Set(pinned.filter((pin) => members.includes(pin.pid)).map((pin) => pin.t));
+    if (homes.size > 1) errors.push("같은 묶음의 인원이 서로 다른 팀에 고정되어 있습니다.");
+    if (homes.size) { const [t] = homes; groupTeams.set(g, t); taken.add(t); }
+  });
+  liveGroups.forEach((members, g) => {
+    if (groupTeams.has(g)) return;
+    const t = result.findIndex((team, index) => !taken.has(index) && team.slots.filter((pid) => !pid).length >= members.filter((pid) => !placed.has(pid)).length);
+    if (t < 0) { errors.push("묶음을 넣을 빈 팀이 없습니다. 고정을 풀어 주세요."); return; }
+    groupTeams.set(g, t);
+    taken.add(t);
+  });
+
+  const freeAt = (s) => result.reduce((sum, team) => sum + (team.slots[s] ? 0 : 1), 0);
+  for (const [g, t] of groupTeams) {
+    for (const pid of order.filter((id) => liveGroups[g].includes(id) && !placed.has(id))) {
+      let best = -1;
+      for (let s = 0; s < size; s += 1) {
+        if (result[t].slots[s]) continue;
+        if (best < 0 || freeAt(s) - waiting[s].length > freeAt(best) - waiting[best].length) best = s;
+      }
+      if (best < 0) { errors.push("묶음 인원이 들어갈 자리가 없습니다."); break; }
+      result[t].slots[best] = pid;
+      placed.add(pid);
+    }
+  }
+
+  // relax: 고정 때문에 넘치는 자리의 가장 낮은 순번을 모자라는 가까운 자리로 옮긴다.
+  let moved = 0;
+  if (relax) {
+    for (let s = 0; s < size; s += 1) {
+      while (waiting[s].length > freeAt(s)) {
+        const target = [...waiting.keys()]
+          .filter((t) => waiting[t].length < freeAt(t))
+          .sort((a, b) => Math.abs(a - s) - Math.abs(b - s))[0];
+        if (target === undefined) break;
+        if (target > s) waiting[target].unshift(waiting[s].pop());
+        else waiting[target].push(waiting[s].shift());
+        moved += 1;
+      }
+    }
+  }
+
+  const positions = waiting.map((list, s) => {
+    const free = result.map((team, t) => (team.slots[s] ? -1 : t)).filter((t) => t >= 0);
+    if (free.length < list.length) errors.push(`${s + 1}번 자리 후보가 빈자리보다 ${list.length - free.length}명 많습니다. 고정이나 묶음을 조정해 주세요.`);
+    return free.slice(0, list.length);
+  });
+  if (errors.length) return { teams: result, errors, classes, moved };
+
+  const fill = () => waiting.forEach((list, s) => {
+    shuffled(list, random).forEach((pid, i) => { result[positions[s][i]].slots[s] = pid; });
+  });
+  fill();
+  if (!balance) return { teams: result, errors, classes, moved };
+
+  // 티어 균형: 같은 자리끼리만 맞바꿔 팀 목표 합계의 편차를 줄인다.
+  const cost = () => {
+    const sums = result.map((team) => team.slots.reduce((sum, pid) => sum + (pid ? num(info[pid]?.goal) : 0), 0));
+    const sizes = result.map((team) => team.slots.filter(Boolean).length);
+    const full = sums.filter((_, i) => sizes[i] === size);
+    const pool = full.length > 1 ? full : sums;
+    const mean = pool.reduce((a, b) => a + b, 0) / (pool.length || 1);
+    return pool.reduce((sum, value) => sum + (value - mean) ** 2, 0);
+  };
+  const swappable = positions.map((list, s) => ({ s, list })).filter((item) => item.list.length > 1);
+  let best = null;
+  for (let restart = 0; restart < 6; restart += 1) {
+    if (restart) fill();
+    let current = cost();
+    for (let step = 0; step < 600 && swappable.length; step += 1) {
+      const { s, list } = swappable[Math.floor(random() * swappable.length)];
+      const a = list[Math.floor(random() * list.length)];
+      const b = list[Math.floor(random() * list.length)];
+      if (a === b) continue;
+      [result[a].slots[s], result[b].slots[s]] = [result[b].slots[s], result[a].slots[s]];
+      const next = cost();
+      if (next <= current) current = next;
+      else [result[a].slots[s], result[b].slots[s]] = [result[b].slots[s], result[a].slots[s]];
+    }
+    if (!best || current < best.cost) best = { cost: current, slots: result.map((team) => [...team.slots]) };
+  }
+  if (best) best.slots.forEach((slots, t) => { result[t].slots = slots; });
+  return { teams: result, errors, classes, moved };
+}
