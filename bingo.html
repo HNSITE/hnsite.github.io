@@ -8,8 +8,10 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./assets/styles.css" />
   <link rel="stylesheet" href="./assets/design.css" />
+  <link rel="stylesheet" href="./assets/dark.css" />
 </head>
 <body class="app-page">
+  <script src="./js/theme.js"></script>
   <header class="topbar app-topbar">
     <a class="topbar-brand" href="./app.html">HNSITE</a>
     <nav class="topbar-user" aria-label="사용자 메뉴">
@@ -147,29 +149,22 @@
           </section>
 
           <label class="auto-close-field">
-            자동 종료 예약 <span class="muted">(선택)</span>
+            <span>자동 종료 예약 <span class="muted">(선택)</span></span>
             <input id="autoCloseAt" type="datetime-local" />
-            <small class="muted">예약 시간이 지나면 사용자가 앱을 확인하는 시점에 자동으로 종료 처리됩니다.</small>
+            <small class="muted">예약 시간이 지난 뒤 누군가 앱을 열면 자동으로 종료됩니다.</small>
           </label>
 
           <div class="image-policy-box">
             <div>
-              <strong>빙고 사진</strong>
-              <p>사진을 선택하면 방 생성 시 자동으로 크기를 조정하고 압축하여 저장합니다.</p>
+              <strong>빙고 사진 (선택)</strong>
+              <p id="imageUploadStatus">방마다 1장. 큰 사진은 알아서 줄여서 저장합니다.</p>
             </div>
-            <input id="roomImage" type="file" accept="image/*" />
-            <p id="imageUploadStatus" class="muted">사진을 선택하면 빙고판 생성 시 자동으로 압축 후 업로드합니다.</p>
-            <ul>
-              <li>방당 사진 1장만 저장</li>
-              <li>업로드 전 자동 리사이즈·압축</li>
-              <li>압축 후 최대 600KB만 허용</li>
-              <li>방 삭제 시 사진도 함께 삭제</li>
-            </ul>
+            <label class="file-pick">사진 고르기<input id="roomImage" type="file" accept="image/*" /></label>
           </div>
 
           <fieldset class="participant-fieldset">
             <legend>참가자 선택</legend>
-            <p class="muted participant-help">현재 채널의 멤버만 참가자로 선택할 수 있습니다. 한 사용자가 여러 빙고방에 참여할 수 있습니다.</p>
+            <p class="muted participant-help">채널 멤버 중에서 고릅니다.</p>
             <div class="participant-search-row">
               <input id="participantSearch" type="search" placeholder="이름 또는 이메일 검색" autocomplete="off" />
               <span id="participantSearchCount" class="list-count-text"></span>
@@ -181,7 +176,7 @@
           </fieldset>
 
           <div class="form-footer-row">
-            <p class="muted">채널 소유자와 관리자만 방을 만들 수 있으며, 관리자 한 명당 활성 빙고방은 최대 5개입니다.</p>
+            <p class="muted">진행 중인 빙고방은 한 사람당 5개까지 만들 수 있습니다.</p>
             <button id="createRoomButton" type="submit">빙고방 생성</button>
           </div>
         </form>

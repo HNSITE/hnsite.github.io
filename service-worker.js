@@ -12,6 +12,7 @@ const APP_SHELL = [
   "./kill.html",
   "./assets/styles.css",
   "./assets/design.css",
+  "./js/theme.js",
   "./manifest.webmanifest"
 ];
 

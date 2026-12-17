@@ -8,8 +8,10 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./assets/styles.css" />
   <link rel="stylesheet" href="./assets/design.css" />
+  <link rel="stylesheet" href="./assets/dark.css" />
 </head>
 <body class="app-page bingo-room-page">
+  <script src="./js/theme.js"></script>
   <header class="topbar app-topbar">
     <a class="topbar-brand" href="./app.html">HNSITE</a>
     <nav class="topbar-user" aria-label="사용자 메뉴">
@@ -29,13 +31,16 @@
       <div class="room-head">
         <a class="room-back" href="./bingo.html" aria-label="빙고 목록으로">‹</a>
         <h1 id="roomTitle">빙고</h1>
+        <div id="roomQuickActions" class="room-quick"></div>
         <details id="roomMenu" class="room-menu">
           <summary aria-label="방 메뉴">⋯</summary>
           <div class="room-menu-list">
             <div id="roomActions" class="room-actions"></div>
-            <button id="selectAllCellsButton" class="secondary" type="button">전체 선택</button>
-            <button id="clearAllCellsButton" class="danger-outline" type="button">전체 해제</button>
             <button id="chickenHistoryButton" class="secondary" type="button">치킨 기록</button>
+            <p class="room-menu-label">빙고판</p>
+            <button id="selectAllCellsButton" class="secondary" type="button">전체 선택</button>
+            <button id="clearAllCellsButton" class="secondary" type="button">전체 해제</button>
+            <div id="roomDangerActions" class="room-danger"></div>
           </div>
         </details>
       </div>
