@@ -111,20 +111,33 @@ export function recordView(app, root) {
   function matchesList() {
     const query = normalizeName(search);
     const names = (m) => (m.result?.teams || []).flatMap((t) => [t.name, ...t.players.map((p) => p.name)]);
-    const list = app.matches
-      .filter((m) => m.status === "ended" || m.status === "active" || (app.isManager && m.status === "deleted"))
+    const wanted = app.matches
       .filter((m) => mode === "all" || m.rules.mode === mode)
-      .filter((m) => !query || [m.title, ...names(m)].some((x) => normalizeName(x).includes(query)))
+      .filter((m) => !query || [m.title, ...names(m)].some((x) => normalizeName(x).includes(query)));
+    const running = wanted.filter((m) => m.status === "active");
+    const past = wanted
+      .filter((m) => m.status === "ended" || (app.isManager && m.status === "deleted"))
       .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
-    if (!list.length) return h("p", { class: "k-empty" }, "기록이 없습니다.");
-    return list.map((m) => {
+
+    const pastCard = (m) => {
       const mine = myTeamIn(app, m);
-      return h("button", { type: "button", class: "k-item", onclick: () => app.go(`match/${m.id}`) },
+      const winners = m.result?.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ");
+      return h("button", { type: "button", class: `k-past ${m.status}`, onclick: () => app.go(`match/${m.id}`) },
+        h("em", {}, `${MODE_LABEL[m.rules.mode]} · ${dateText(m.startedAt)}`),
         h("b", {}, m.title),
-        h("span", {}, m.status === "ended" ? `🏆 ${m.result.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ") || "우승 없음"}` : STATUS_LABEL[m.status],
-          mine ? ` · 내 팀 ${mine.rank ? `${mine.rank}위` : "서렌"}` : ""),
-        h("em", {}, `${MODE_LABEL[m.rules.mode]} · ${dateText(m.startedAt)}`));
-    });
+        h("span", {}, m.status === "ended" ? `🏆 ${winners || "우승 팀 없음"}` : STATUS_LABEL[m.status]),
+        h("small", {}, mine ? `내 팀 ${mine.name} · ${mine.rank ? `${mine.rank}위` : "서렌"} · ${mine.score}점` : m.result ? `${m.result.teams.length}팀 참가` : ""));
+    };
+
+    return [
+      running.map((m) => h("div", { class: "k-running" },
+        h("span", { class: "k-chip live" }, "● 진행 중"),
+        h("b", {}, m.title),
+        h("small", {}, `${MODE_LABEL[m.rules.mode]} · ${dateText(m.startedAt)} 시작`),
+        button("경기 현황 보기", () => app.go("home")))),
+      h("h3", {}, `지난 회차 ${past.length}개`),
+      past.length ? h("div", { class: "k-records" }, past.map(pastCard)) : h("p", { class: "k-empty" }, query || mode !== "all" ? "조건에 맞는 회차가 없습니다." : "종료한 회차가 없습니다.")
+    ];
   }
 
   function statsRows() {

@@ -171,6 +171,15 @@ export function operateView(app, root) {
     if (!teams) return h("p", { class: "k-empty" }, "불러오는 중입니다…");
     const ranked = rankTeams(teams, match.rules);
     const allOut = teams.length && teams.every((t) => t.state === "surrendered");
+    // 누가 입력이 밀렸는지, 마지막으로 언제 바뀌었는지 한눈에 보이게 한다.
+    const playing = ranked.filter((row) => row.team.state !== "surrendered");
+    const lead = Math.max(0, ...playing.map((row) => row.score.rounds));
+    const latest = playing.filter((row) => row.score.rounds && row.team.updatedAt).sort((a, b) => b.team.updatedAt - a.team.updatedAt)[0];
+    const waiting = playing.filter((row) => row.score.rounds < lead - 1 || !row.score.rounds);
+    const activity = [
+      ["마지막 입력", ({ team, score }) => (score.rounds && team.updatedAt ? agoText(team.updatedAt) : "입력 없음")]
+    ];
+    const summary = (label, value, note) => h("div", {}, h("dt", {}, label), h("dd", {}, value, note ? h("small", {}, note) : null));
     return [
       h("section", { class: "panel" },
         h("div", { class: "k-title-row" }, h("h2", {}, match.title), h("span", { class: "k-chip live" }, "● 진행 중")),
@@ -185,12 +194,27 @@ export function operateView(app, root) {
           button("삭제", remove, "ghost"),
           button("■ 회차 종료", finish, "danger"))),
       allOut ? h("div", { class: "k-notice warn" }, "모든 팀이 서렌했습니다. 종료하거나, 서렌을 취소하거나, 새 팀을 추가할 수 있습니다.") : null,
+      h("dl", { class: "k-facts k-now" },
+        summary("지금까지", lead ? `${lead}라운드` : "시작 전", "가장 많이 입력한 팀 기준"),
+        summary("마지막 입력", latest ? agoText(latest.team.updatedAt) : "—", latest ? latest.team.name : ""),
+        summary("입력이 밀린 팀", lead ? `${waiting.length}팀` : "—", lead && waiting.length ? waiting.map((row) => row.team.name).join(", ") : "")),
       h("section", { class: "panel" },
-        h("h3", {}, "팀 (이름을 누르면 시트 · 가점 · 불판 복구 · 서렌 취소)"),
-        rankTable(ranked, { onPick: (tid) => app.go(`sheet/${match.id}/${tid}`) }))
+        h("h3", {}, "팀별 진행 상황"),
+        h("p", { class: "muted" }, "팀 이름을 누르면 그 팀 시트로 가서 가점·패널티, 불판 복구, 서렌 취소를 할 수 있습니다."),
+        rankTable(ranked, { onPick: (tid) => app.go(`sheet/${match.id}/${tid}`), more: activity }))
     ];
   }
 
   const screen = liveView(root, render);
-  return { update: screen.update, destroy: screen.destroy };
+  // "3분 전" 같은 표시가 멈춰 있지 않도록 1분마다 다시 그린다.
+  const tick = setInterval(() => screen.redraw(), 60000);
+  return { update: screen.update, destroy() { clearInterval(tick); screen.destroy(); } };
+}
+
+function agoText(at) {
+  const minutes = Math.floor((Date.now() - at) / 60000);
+  if (minutes < 1) return "방금";
+  if (minutes < 60) return `${minutes}분 전`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}시간 전`;
+  return dateText(at);
 }

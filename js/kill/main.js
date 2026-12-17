@@ -34,6 +34,7 @@ let stoppers = [];
 let view = null;
 let viewKey = "";
 let queued = false;
+let navPage = null;
 
 const app = {
   channelId: "", uid: "", userName: "", isManager: false, canWrite: false,
@@ -79,22 +80,23 @@ function drawNav() {
   const [page] = location.hash.replace(/^#\//, "").split("/");
   const mine = myTeam();
   const item = (path, label, pages) => h("button", { type: "button", class: pages.includes(page || "home") ? "on" : "", onclick: () => app.go(path) }, label);
-  const dark = document.body.dataset.theme === "dark";
-  nav.replaceChildren(
-    item("home", "홈", ["home"]),
-    mine || (app.isManager && app.state.activeMatchId) ? item("sheet", mine ? "내 팀 시트" : "팀 시트", ["sheet"]) : "",
-    app.state.activeMatchId ? item("teams", "팀 보기", ["teams"]) : "",
+  nav.replaceChildren(...[
+    h("b", { class: "k-side-title" }, "킬내기"),
+    item("home", "경기 현황", ["home"]),
+    mine || (app.isManager && app.state.activeMatchId) ? item("sheet", mine ? "내 팀 시트" : "팀 시트", ["sheet"]) : null,
+    app.state.activeMatchId ? item("teams", "팀 보기", ["teams"]) : null,
     item("record", "기록·전적", ["record", "match"]),
-    ...(app.isManager ? [item("operate", "경기 운영", ["operate", "setup"]), item("roster", "명단·티어", ["roster"]), item("settings", "설정", ["settings"])] : []),
-    h("span", { class: "k-grow" }),
-    h("button", { type: "button", "aria-pressed": String(dark), onclick: () => setTheme(dark ? "light" : "dark") }, dark ? "☀ 밝게" : "🌙 어둡게")
-  );
-}
-
-function setTheme(theme) {
-  document.body.dataset.theme = theme;
-  localStorage.setItem("hnsiteKillTheme", theme);
-  drawNav();
+    ...(app.isManager ? [
+      h("small", { class: "k-side-label" }, "관리"),
+      item("operate", "경기 운영", ["operate", "setup"]), item("roster", "명단·티어", ["roster"]), item("settings", "설정", ["settings"])
+    ] : [])
+  ].filter(Boolean));
+  // 좁은 화면에서는 메뉴가 옆으로 밀리므로, 화면을 옮길 때만 현재 항목이 보이게 맞춘다.
+  if (page !== navPage) {
+    navPage = page;
+    const on = nav.querySelector(".on");
+    if (on) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  }
 }
 
 function route() {
@@ -150,8 +152,6 @@ function stopAll() {
   stoppers.forEach((stop) => stop());
   Object.values(teamStops).forEach((stop) => stop());
 }
-
-document.body.dataset.theme = localStorage.getItem("hnsiteKillTheme") || "light";
 
 let stopAccess = null;
 let started = false;

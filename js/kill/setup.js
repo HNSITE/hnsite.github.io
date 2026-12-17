@@ -530,7 +530,19 @@ export function setupView(app, root, { matchId }) {
     const full = d.teams.filter((team) => team.slots.every(Boolean)).map((team) => teamBase(snapshotPlayers(team, people), d.rules).goalSum);
     const range = full.length ? (Math.min(...full) === Math.max(...full) ? `${full[0]}` : `${Math.min(...full)}~${Math.max(...full)}`) : "—";
 
-    return h("div", {},
+    // 휴대폰에서는 이름을 누르면 팀 목록이 아래에서 올라와, 위아래로 오가지 않고 넣는다.
+    const takeOut = () => { d.teams[spot.t].slots[spot.s] = null; d.teams[spot.t].pins[spot.s] = false; picked = null; renameAuto(info()); change(); };
+    const drawer = who ? h("div", { class: "k-drawer", role: "dialog", "aria-label": `${who.name} 팀 고르기` },
+      h("header", {},
+        h("b", {}, who.name),
+        h("small", {}, `${who.tierName} · ${spot ? d.teams[spot.t].name : "아직 팀 없음"}`),
+        spot ? button("빼기", takeOut, "ghost small out") : null,
+        button("닫기", () => pick(picked), "ghost small")),
+      d.teams.map((team, t) => h("div", { class: "k-drawer-team" },
+        h("span", {}, h("b", {}, `${t + 1}팀`), h("small", {}, `${teamBase(snapshotPlayers(team, people), d.rules).goalSum}점`)),
+        team.slots.map((pid, s) => button(pid ? people[pid].name : "＋ 빈 자리", () => place(picked, t, s), pid === picked ? "on small" : pid ? "ghost small" : "small"))))) : null;
+
+    return h("div", { class: who ? "k-has-drawer" : "" },
       h("div", { class: "k-toolbar k-team-bar" },
         h("h2", {}, `${d.title || "팀짜기"} · ${MODE_LABEL[d.rules.mode]}`),
         h("span", { class: "k-chip" }, `참가 ${chosen.length}명`),
@@ -550,7 +562,8 @@ export function setupView(app, root, { matchId }) {
           button("경매 내역", auctionHistory, "ghost"),
           button("+ 팀", () => { d.teams.push(emptyTeam()); renameAuto(info()); change(); }, "ghost"),
           button("전부 비우기", () => { d.teams.forEach((team) => team.slots.forEach((_, s) => { if (!team.pins[s]) team.slots[s] = null; })); picked = null; renameAuto(info()); change(); }, "ghost"))),
-      h("div", { class: "k-builder" }, pool, h("div", { class: "k-board" }, pickBar, h("div", { class: "k-team-grid" }, cards))));
+      h("div", { class: "k-builder" }, pool, h("div", { class: "k-board" }, pickBar, h("div", { class: "k-team-grid" }, cards))),
+      drawer);
   }
 
   /* ---------- ④ 확인·시작 ---------- */
@@ -625,6 +638,8 @@ export function setupView(app, root, { matchId }) {
     if (!app.isManager) return h("p", { class: "k-empty" }, "관리자만 볼 수 있습니다.");
     if (!match || !d) return h("p", { class: "k-empty" }, app.ready ? "회차를 찾을 수 없습니다." : "불러오는 중입니다…");
     if (match.status !== "draft") return h("div", { class: "panel" }, h("p", {}, "이미 시작한 회차입니다."), button("홈으로", () => app.go("home")));
+    // 팀 편성만 화면을 넓게 쓰고, 나머지 단계는 목록 화면 폭에 맞춘다.
+    root.classList.toggle("k-narrow", step !== 3);
     return [
       h("ol", { class: "k-steps" }, STEPS.map((label, i) => h("li", { class: step === i + 1 ? "on" : step > i + 1 ? "done" : "" },
         h("button", { type: "button", onclick: () => goStep(i + 1) }, h("i", {}, i + 1), label)))),

@@ -180,11 +180,11 @@ export function liveView(root, render) {
   };
 }
 
-export function rankTable(rows, { mine, onPick, compact = false } = {}) {
+export function rankTable(rows, { mine, onPick, compact = false, more = [] } = {}) {
   if (!rows.length) return h("p", { class: "k-empty" }, "아직 팀이 없습니다.");
   const head = compact
     ? ["순위", "팀", "점수", "달성률"]
-    : ["순위", "팀", "점수 / 목표", "달성률", "경기", "치킨", "킬(순수)", "불판"];
+    : ["순위", "팀", "점수 / 목표", "달성률", "경기", "치킨", "킬(순수)", "불판", ...more.map(([label]) => label)];
   return h("div", { class: "k-scroll" }, h("table", { class: "k-table k-rank" },
     h("thead", {}, h("tr", {}, head.map((label) => h("th", {}, label)))),
     h("tbody", {}, rows.map(({ team, score, rank }) => {
@@ -200,12 +200,15 @@ export function rankTable(rows, { mine, onPick, compact = false } = {}) {
         h("td", { class: "num" }, h("b", {}, score.score), compact ? null : h("span", { class: "muted" }, ` / ${score.target}`)),
         h("td", { class: "num" },
           h("span", {}, `${score.pct.toFixed(2)}%`),
-          h("span", { class: "k-bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100))}%` }))),
+          h("span", { class: "k-bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100))}%` })),
+          // 달성률이 100%를 넘어도 목표에는 모자랄 수 있어, 남은 점수를 함께 적는다.
+          compact || out ? null : h("small", { class: "k-need" }, score.reached ? "목표 달성" : `목표까지 ${score.remain}점`)),
         compact ? null : [
           h("td", { class: "num" }, score.rounds),
           h("td", { class: "num" }, score.chickens),
           h("td", { class: "num" }, `${score.kills} (${score.pureKills})`),
-          h("td", { class: "num" }, team.resets || 0)
+          h("td", { class: "num" }, team.resets || 0),
+          more.map(([, cell]) => h("td", { class: "num" }, cell({ team, score, rank })))
         ]);
     }))));
 }

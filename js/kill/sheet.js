@@ -8,6 +8,9 @@ import {
 import { askText, button, dateText, h, modal, rankTable, run, showConfirm, toast } from "./ui.js";
 
 const UNDO_LIMIT = 50;
+// 표에는 입력한 라운드와 여유 몇 줄만 펼친다. 나머지는 접어 두고 필요할 때 늘린다.
+const MIN_GRID_ROWS = 20;
+const SPARE_ROWS = 3;
 const prefKey = "hnsiteKillSheetPref";
 
 function loadPref() {
@@ -37,13 +40,18 @@ export function sheetView(app, root, { matchId, teamId }) {
   let dragging = false;
   let simpleRound = 0;
   let destroyed = false;
+  let moreRows = 0;
 
+  // 넓은 화면에서는 CSS가 점수판·도구·위험 버튼·순위를 표 오른쪽에 모은다.
   const headHost = h("div", { class: "k-sheet-head" });
-  const noticeHost = h("div", {});
+  const statsHost = h("div", { class: "k-sheet-stats" });
+  const noticeHost = h("div", { class: "k-sheet-notices" });
   const toolHost = h("div", { class: "k-sheet-tools" });
   const bodyHost = h("div", { class: "k-sheet-body" });
+  const dangerHost = h("div", { class: "k-sheet-danger" });
   const rankHost = h("aside", { class: "k-side-rank hidden" });
-  root.replaceChildren(headHost, noticeHost, toolHost, h("div", { class: "k-sheet-layout" }, bodyHost, rankHost));
+  root.classList.add("k-sheet");
+  root.replaceChildren(headHost, statsHost, noticeHost, toolHost, bodyHost, dangerHost, rankHost);
 
   const match = () => app.match(matchId);
   const teams = () => app.teams(matchId);
@@ -54,6 +62,20 @@ export function sheetView(app, root, { matchId, teamId }) {
   const canEdit = () => Boolean(match()?.status === "active" && team()?.state === "playing" && app.canWrite && canSee() && !blocked);
   const view = () => store.applyOps(server || {}, queue.pending, rules().dupAllowed);
   const rowCount = () => visibleRows(view(), team().rows);
+  const baseGridRows = () => {
+    const current = view();
+    const players = team().players;
+    const used = Object.keys(current).map(Number).filter((n) => current[n]?.m || hasPartialInput(current[n], players));
+    return Math.max(MIN_GRID_ROWS, Math.ceil((Math.max(0, ...used) + SPARE_ROWS) / 5) * 5);
+  };
+  const gridRows = () => Math.min(rowCount(), baseGridRows() + moreRows);
+  // 접어 둔 라운드까지 내려가거나 붙여넣을 때 표를 늘린다.
+  function showRows(last) {
+    if (!grid || last <= grid.total || grid.total >= rowCount()) return;
+    moreRows += Math.ceil((last - grid.total) / 10) * 10;
+    if (document.activeElement) delete document.activeElement.dataset.dirty;
+    refresh();
+  }
   // 값은 넣었지만 맵을 안 고른 라운드. 점수 계산에서 빠지므로 화면에서 알려 준다.
   const missingMaps = () => {
     const current = view();
@@ -200,6 +222,7 @@ export function sheetView(app, root, { matchId, teamId }) {
     invalid = new Set();
     sel = null;
     simpleRound = 0;
+    moreRows = 0;
     storageKey = `hnsiteKillQueue:${app.channelId}:${matchId}:${teamId}:${gen}:${app.uid}`;
     try { queue = JSON.parse(localStorage.getItem(storageKey)) || { pending: [], undo: [], redo: [] }; }
     catch { queue = { pending: [], undo: [], redo: [] }; }
@@ -248,7 +271,8 @@ export function sheetView(app, root, { matchId, teamId }) {
     const score = teamScore(current, rules());
     const ranked = rankTeams(teams(), rules());
     const mine = ranked.find((row) => row.team.id === teamId);
-    const stat = (label, value, extra) => h("div", { class: "k-stat" }, h("small", {}, label), h("b", {}, value), extra || null);
+    const fact = (label, value, extra) => h("div", {}, h("dt", {}, label), h("dd", {}, value, extra ? h("small", {}, extra) : null));
+    const width = Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100));
     let preview = null;
     if (queue.pending.length && server) {
       const next = teamScore({ ...current, stats: computeStats(view(), current.players, rules().rotation) }, rules()).score;
@@ -266,16 +290,22 @@ export function sheetView(app, root, { matchId, teamId }) {
         current.state === "surrendered" ? h("span", { class: "k-chip bad" }, "🏳 서렌") : null,
         score.reached ? h("span", { class: "k-chip good" }, "🎯 목표 달성") : null,
         statusNode()),
-      // 간편 입력에서는 긴 숫자판 대신 한 줄 요약만 보여 준다.
-      h("p", { class: "k-sheet-sub" }, h("b", {}, `${score.score} / ${score.target}점`), ` · ${mine?.rank ? `${mine.rank}위` : "순위 없음"} · ${match().title}`, preview ? [" · ", preview.cloneNode(true)] : null),
-      h("div", { class: "k-stats" },
-        stat("현재 점수", score.score, preview),
-        stat("목표", score.target, h("small", {}, `기준 ${score.base} · ${(rules().goalPct / 100)}%`)),
-        stat("달성률", `${score.pct.toFixed(2)}%`, h("span", { class: "k-bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100))}%` }))),
-        stat("남은 점수", score.remain),
-        stat("순위", mine?.rank ? `${mine.rank}위` : "—", h("small", {}, `${teams().length}팀 중`)),
-        stat("경기 · 치킨", `${score.rounds} · ${score.chickens}`),
-        stat("불판", `${current.resets}회`, score.extra ? h("small", {}, `최소 보정 +${score.extra}`) : null))
+      // 간편 입력에서는 긴 점수판 대신 한 줄 요약만 보여 준다.
+      h("p", { class: "k-sheet-sub" }, h("b", {}, `${score.score} / ${score.target}점`), ` · ${score.reached ? "목표 달성" : `${score.remain}점 남음`} · ${mine?.rank ? `${mine.rank}위` : "순위 없음"}`, preview ? [" · ", preview.cloneNode(true)] : null)
+    );
+    statsHost.replaceChildren(
+      h("div", { class: "k-scorebox" },
+        h("small", {}, "현재 점수"),
+        h("p", {}, h("b", {}, score.score), h("span", {}, ` / 목표 ${score.target}점`)),
+        h("span", { class: "k-bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
+        h("strong", { class: score.reached ? "done" : "" }, score.reached ? "🎯 목표 달성" : `목표까지 ${score.remain}점`),
+        preview),
+      h("dl", { class: "k-facts" },
+        fact("순위", mine?.rank ? `${mine.rank}위` : "—", `${teams().length}팀 중`),
+        fact("달성률", `${score.pct.toFixed(2)}%`, "기준 점수 대비"),
+        fact("경기 · 치킨", `${score.rounds} · ${score.chickens}`),
+        fact("불판", `${current.resets}회`),
+        fact("기준 점수", score.base, score.extra ? `최소 보정 +${score.extra}` : `목표 ${rules().goalPct / 100}%`))
     );
   }
 
@@ -319,14 +349,16 @@ export function sheetView(app, root, { matchId, teamId }) {
       button("↷ 다시 실행", () => undo(true), "ghost", { disabled: !edit || !queue.redo.length, title: "Ctrl+Y" }),
       pref.mode === "grid" ? button(pref.detail ? "세부 점수 접기" : "세부 점수", () => { pref.detail = !pref.detail; savePref(); structure = ""; refresh(); }, "ghost") : null,
       button(pref.rank ? "순위 접기" : "순위 보기", () => { pref.rank = !pref.rank; savePref(); refresh(); }, "ghost"),
-      h("span", { class: "k-grow" }),
       active && app.isManager ? button("가점·패널티", openAdjust, "ghost") : null,
       active && app.isManager && current.stack.length && current.state === "playing" ? button("불판 복구", restore, "ghost") : null,
-      active && current.state === "playing" && canSee() ? button("🔥 불판", reset, "warn") : null,
-      active && current.state === "playing" && canSee() ? button("🏳 서렌", () => surrender(true), "danger") : null,
       active && current.state === "surrendered" && app.isManager ? button("서렌 취소", () => surrender(false), "") : null
     ];
     toolHost.replaceChildren(...tools.filter(Boolean));
+    // 되돌리기 어려운 버튼은 다른 도구와 떨어진 자리에 둔다.
+    dangerHost.replaceChildren(...[
+      active && current.state === "playing" && canSee() ? button("🔥 불판", reset, "warn") : null,
+      active && current.state === "playing" && canSee() ? button("🏳 서렌", () => surrender(true), "ghost out") : null
+    ].filter(Boolean));
   }
 
   async function reset() {
@@ -394,7 +426,7 @@ export function sheetView(app, root, { matchId, teamId }) {
   function buildGrid() {
     const cols = columns();
     const players = team().players;
-    const total = rowCount();
+    const total = gridRows();
     const rows = [];
     const inputs = {};
 
@@ -447,8 +479,14 @@ export function sheetView(app, root, { matchId, teamId }) {
     bindGrid(table);
     const cycleHost = h("div", { class: "k-cycle" });
     grid.cycleHost = cycleHost;
-    bodyHost.replaceChildren(cycleHost, h("div", { class: "k-grid-wrap" }, table),
-      h("p", { class: "muted k-help" }, "Enter·방향키로 이동 · 드래그나 Shift로 여러 칸 선택 후 Delete · 엑셀에서 복사해 붙여넣기(Ctrl+V) 가능"));
+    const hidden = rowCount() - total;
+    bodyHost.replaceChildren(...[
+      cycleHost,
+      h("div", { class: "k-grid-wrap" }, table),
+      h("div", { class: "k-grid-foot" },
+        hidden > 0 ? button(`＋ 라운드 더 보기 (${total + 1}~${rowCount()})`, () => { moreRows += 10; refresh(); }, "ghost small") : null,
+        h("p", { class: "muted k-help" }, "Enter·방향키로 이동 · 드래그나 Shift로 여러 칸 선택 후 Delete · 엑셀에서 복사해 붙여넣기(Ctrl+V) 가능"))
+    ]);
   }
 
   function paintCycle(current) {
@@ -628,6 +666,7 @@ export function sheetView(app, root, { matchId, teamId }) {
     const single = data.length === 1 && data[0].length === 1;
     const height = single ? r.n2 - r.n1 + 1 : data.length;
     const width = single ? r.c2 - r.c1 + 1 : Math.max(...data.map((line) => line.length));
+    showRows(r.n1 + height - 1);
     const current = view();
     const cells = [];
     const fail = (message) => toast(`붙여넣지 않았습니다: ${message}`, "error");
@@ -698,6 +737,7 @@ export function sheetView(app, root, { matchId, teamId }) {
           return;
         }
         if (input.dataset.dirty) commit(input);
+        showRows(pos.n + dn);
         focusCell(pos.n + dn, pos.c + dc, dc);
       };
       if (event.ctrlKey || event.metaKey) {
@@ -805,17 +845,18 @@ export function sheetView(app, root, { matchId, teamId }) {
         return h("section", { class: "k-player-card" },
           h("header", {}, h("b", {}, player.name), h("small", {}, player.tierName),
             h("span", { class: "k-life", role: "group", "aria-label": `${player.name} 생존 여부` }, life(false, "생존"), life(true, "사망"))),
-          stepper(`${n}:${i}:k`, cell.k ?? null, "킬"),
-          h("div", { class: "k-stepper" }, h("span", {}, "딜"),
-            h("input", { class: "wide", type: "text", inputmode: "numeric", value: cell.d ?? "", placeholder: "0", disabled: !edit, "aria-label": `${player.name} 딜`,
-              onchange: (e) => {
-                const parsed = parseCount(e.target.value);
-                if (Number.isNaN(parsed)) toast("0 이상의 정수만 입력할 수 있습니다.", "error");
-                else setCell(`${n}:${i}:d`, parsed);
-              },
-              onblur: () => setTimeout(() => { if (!destroyed && pref.mode === "simple") paintSimple(); }, 150) })));
+          h("div", { class: "k-inputs" },
+            stepper(`${n}:${i}:k`, cell.k ?? null, "킬"),
+            h("div", { class: "k-stepper" }, h("span", {}, "딜"),
+              h("input", { class: "wide", type: "text", inputmode: "numeric", value: cell.d ?? "", placeholder: "0", disabled: !edit, "aria-label": `${player.name} 딜`,
+                onchange: (e) => {
+                  const parsed = parseCount(e.target.value);
+                  if (Number.isNaN(parsed)) toast("0 이상의 정수만 입력할 수 있습니다.", "error");
+                  else setCell(`${n}:${i}:d`, parsed);
+                },
+                onblur: () => setTimeout(() => { if (!destroyed && pref.mode === "simple") paintSimple(); }, 150) }))));
       }),
-      h("section", { class: "k-player-card" },
+      h("section", { class: "k-player-card k-extra-card" },
         button(round.c ? "☑ 치킨" : "☐ 치킨", tap(() => setCell(`${n}:c`, !round.c)), round.c ? "on wide" : "ghost wide", { disabled: !edit, "aria-pressed": String(Boolean(round.c)) }),
         stepper(`${n}:b`, round.b ?? null, "봇킬")),
       botExceedsKills(round, players) ? h("div", { class: "k-notice warn" }, "봇킬이 팀 전체 킬보다 많습니다.") : null,
@@ -832,8 +873,7 @@ export function sheetView(app, root, { matchId, teamId }) {
     if (!match() || !teams()) { bodyHost.replaceChildren(h("p", { class: "k-empty" }, "불러오는 중입니다…")); return; }
     if (!team()) { bodyHost.replaceChildren(h("p", { class: "k-empty" }, "팀을 찾을 수 없습니다.")); return; }
     if (!canSee()) {
-      headHost.replaceChildren();
-      toolHost.replaceChildren();
+      for (const host of [headHost, statsHost, toolHost, dangerHost]) host.replaceChildren();
       bodyHost.replaceChildren(h("p", { class: "k-empty" }, "내 팀의 시트만 볼 수 있습니다."));
       return;
     }
@@ -845,7 +885,7 @@ export function sheetView(app, root, { matchId, teamId }) {
     if (server === null) { bodyHost.replaceChildren(h("p", { class: "k-empty" }, "시트를 불러오는 중입니다…")); structure = ""; return; }
     drawNotices();
     drawTools();
-    const next = JSON.stringify([pref.mode, pref.detail, gen, rowCount(), team().players.map((p) => p?.pid), rules().rotation, match().maps.map((m) => [m.id, m.name, m.active]), pref.detail]);
+    const next = JSON.stringify([pref.mode, pref.detail, gen, rowCount(), pref.mode === "grid" ? gridRows() : 0, team().players.map((p) => p?.pid), rules().rotation, match().maps.map((m) => [m.id, m.name, m.active])]);
     if (pref.mode === "simple") {
       structure = next;
       grid = null;
