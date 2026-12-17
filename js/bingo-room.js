@@ -700,6 +700,10 @@ function renderRoomHeader() {
   document.getElementById("boardPermission").textContent=isClosedRoom()?"권한: 결과 보기":`권한: ${access==="write"?"사용":"보기"}`;document.getElementById("boardPermission").classList.toggle("hidden",!isClosedRoom()&&access==="write");
   roomClosedNotice.classList.toggle("hidden",!isClosedRoom());
   roomActions.innerHTML="";
+  const quickActions=document.getElementById("roomQuickActions");
+  const dangerActions=document.getElementById("roomDangerActions");
+  quickActions.innerHTML="";
+  dangerActions.innerHTML="";
 
   const participantUids=roomData.participantUids||[];
   const isCurrentParticipant=participantUids.includes(currentUser.uid);
@@ -719,27 +723,28 @@ function renderRoomHeader() {
       });
       roomActions.appendChild(manage);
 
+      // 자주 쓰는 초대는 메뉴 밖에 둔다.
       const invite=document.createElement("button");
       invite.type="button";
       invite.className="secondary";
-      invite.textContent="초대 링크 / QR";
+      invite.textContent="초대 / QR";
       invite.addEventListener("click",openInviteModal);
-      roomActions.appendChild(invite);
+      quickActions.appendChild(invite);
 
       const close=document.createElement("button");
       close.type="button";
       close.className="secondary room-close-button";
       close.textContent="방 종료";
       close.addEventListener("click",closeRoom);
-      roomActions.appendChild(close);
+      dangerActions.appendChild(close);
     }
 
     const del=document.createElement("button");
     del.type="button";
-    del.className="danger";
+    del.className="danger-outline";
     del.textContent=isClosedRoom()?"기록 삭제":"방 삭제";
     del.addEventListener("click",deleteRoom);
-    roomActions.appendChild(del);
+    dangerActions.appendChild(del);
   }
 
   /*
@@ -757,7 +762,7 @@ function renderRoomHeader() {
     leave.className="danger-outline";
     leave.textContent="방 나가기";
     leave.addEventListener("click",leaveRoom);
-    roomActions.appendChild(leave);
+    dangerActions.insertBefore(leave,dangerActions.firstChild);
   }
 
   renderResultSummary();

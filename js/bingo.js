@@ -574,11 +574,11 @@ async function createRoom(event) {
   let roomCreated = false;
   try {
     if (imageFile) {
-      createRoomButton.textContent = "사진 압축 중...";
-      imageUploadStatus.textContent = "사진을 자동으로 압축하고 있습니다...";
+      createRoomButton.textContent = "사진 준비 중...";
+      imageUploadStatus.textContent = "사진 크기를 줄이는 중입니다...";
       const compressedImage = await compressBingoImage(imageFile);
       imageDataUrl = await blobToDataUrl(compressedImage);
-      imageUploadStatus.textContent = `압축 완료: ${formatBytes(compressedImage.size)}`;
+      imageUploadStatus.textContent = "사진이 준비됐습니다.";
     }
     createRoomButton.textContent = "방 생성 중...";
     await runTransaction(db, async (transaction) => {
@@ -663,7 +663,7 @@ roomStatusFilter?.addEventListener("change", () => { roomStatusValue = roomStatu
 roomTypeFilter?.addEventListener("change", () => { roomTypeValue = roomTypeFilter.value; renderRoomList(); });
 roomSort?.addEventListener("change", () => { roomSortValue = roomSort.value; renderRoomList(); });
 participantSearch.addEventListener("input", () => { participantSearchTerm = participantSearch.value.trim(); participantPage = 1; renderParticipantList(); });
-roomImage.addEventListener("change", () => { const file = roomImage.files?.[0]; if (!file) return imageUploadStatus.textContent = "사진을 선택하면 빙고판 생성 시 자동으로 압축 후 업로드합니다."; if (!file.type?.startsWith("image/")) { roomImage.value = ""; imageUploadStatus.textContent = "이미지 파일만 선택할 수 있습니다."; return; } imageUploadStatus.textContent = `선택: ${file.name} (${formatBytes(file.size)}) · 방 생성 시 자동 압축`; });
+roomImage.addEventListener("change", () => { const file = roomImage.files?.[0]; if (!file) return imageUploadStatus.textContent = "방마다 1장. 큰 사진은 알아서 줄여서 저장합니다."; if (!file.type?.startsWith("image/")) { roomImage.value = ""; imageUploadStatus.textContent = "이미지 파일만 선택할 수 있습니다."; return; } imageUploadStatus.textContent = `선택한 사진: ${file.name}`; });
 document.getElementById("createRoomForm").addEventListener("submit", createRoom);
 document.getElementById("logoutButton").addEventListener("click", async () => { stopChannelAccessWatcher?.(); await signOut(auth); location.replace("./index.html"); });
 updateAlphabetOptions();

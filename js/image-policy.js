@@ -83,7 +83,7 @@ export async function compressBingoImage(file) {
   }
 
   if (blob.size > BINGO_IMAGE_POLICY.maxStoredBytes) {
-    throw new Error("압축 후에도 600KB를 넘습니다. 더 작은 사진을 선택해주세요.");
+    throw new Error("사진이 너무 큽니다. 더 작은 사진을 골라 주세요.");
   }
 
   return blob;

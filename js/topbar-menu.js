@@ -164,7 +164,6 @@ function ensureShell() {
       </button>
       <div id="topbarManageMenu" class="topbar-dropdown-menu topbar-manage-menu hidden">
         <div class="topbar-dropdown-heading">
-          <small>MANAGEMENT</small>
           <strong>관리 메뉴</strong>
         </div>
       </div>
@@ -192,10 +191,12 @@ function ensureShell() {
           <small id="topbarProfileMenuRole"></small>
         </div>
         <div id="topbarProfileActions" class="topbar-profile-actions"></div>
+        <button class="topbar-dropdown-action" data-theme-toggle type="button"></button>
         <button id="topbarLogoutProxy" class="topbar-dropdown-action topbar-logout-action" type="button">로그아웃</button>
       </div>
     `;
     nav.appendChild(profileWrap);
+    window.hnsiteThemeLabel?.(profileWrap.querySelector("[data-theme-toggle]"));
   }
 
   if (!document.getElementById("topbarMobileToggle")) {
@@ -296,7 +297,9 @@ function renderPrimaryLinks() {
   const active = activeKey();
   const links = featureLinks();
 
-  container.innerHTML = links
+  // 위 메뉴에는 화면으로 이동하는 항목만 둔다. '내 정보'는 오른쪽 내 이름 메뉴에 있다.
+  const pages = links.filter((item) => item.key !== "me");
+  container.innerHTML = pages
     .map((item) => `
       <a
         class="topbar-primary-link${active === item.key ? " active" : ""}"
@@ -305,12 +308,7 @@ function renderPrimaryLinks() {
     `)
     .join("");
 
-  container.classList.toggle("hidden", links.length === 0);
-  container.querySelector('a[href="#"]')?.addEventListener("click", (event) => {
-    event.preventDefault();
-    closeAllMenus();
-    document.getElementById("profileManageButton")?.click();
-  });
+  container.classList.toggle("hidden", pages.length === 0);
   renderBottomNav(links, active);
 }
 

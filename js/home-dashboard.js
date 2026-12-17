@@ -32,10 +32,25 @@ export function initHomeDashboard({ user, profile, context }) {
   const match = h("section", { class: "home-card home-match" });
   const bingo = h("section", { class: "home-card home-bingo" });
   const rank = h("section", { class: "home-card home-rank hidden" });
-  root.replaceChildren(...[killOn ? match : null, bingoOn ? bingo : null, killOn ? rank : null].filter(Boolean));
+  // 왼쪽은 내 것(내 팀, 내 빙고방), 오른쪽은 전체 순위.
+  root.replaceChildren(
+    h("div", { class: "home-col" }, ...[killOn ? match : null, bingoOn ? bingo : null].filter(Boolean)),
+    h("div", { class: "home-col" }, ...[killOn ? rank : null].filter(Boolean)));
 
   if (killOn) watchMatch({ user, profile, context, match, rank });
   if (bingoOn) loadBingo({ user, context, root: bingo });
+}
+
+const RANK_LIMIT = 12;
+const dayText = (value) => (value ? new Date(value).toLocaleDateString("ko-KR", { month: "long", day: "numeric" }) : "");
+
+function rankList(rows, mine) {
+  const top = rows.slice(0, RANK_LIMIT);
+  if (mine && !top.includes(mine)) top.push(mine);
+  return h("ol", {}, top.map((row) => h("li", { class: row === mine ? "me" : "" },
+    h("i", {}, row.rank ?? "—"),
+    h("span", {}, row.name, row === mine ? h("em", {}, "내 팀") : null, h("small", {}, row.members)),
+    h("b", {}, `${row.score}점`, h("small", {}, row.reached ? "목표 달성" : `${Math.max(0, row.target - row.score)}점 남음`)))));
 }
 
 function watchMatch({ user, profile, context, match, rank }) {
@@ -50,52 +65,65 @@ function watchMatch({ user, profile, context, match, rank }) {
       return;
     }
     const active = data.matches.find((m) => m.id === data.state.activeMatchId && m.status === "active");
+    const pid = Object.entries(data.roster).find(([, p]) => p.uid === user.uid)?.[0];
+    const manager = isChannelManager(context);
     if (!active) {
-      rank.classList.add("hidden");
+      const last = data.matches.filter((m) => m.status === "ended" && m.result).sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0))[0];
+      const rows = (last?.result.teams || []).map((t) => ({ ...t, members: t.players.map((p) => p.name).join(" · "), me: t.players.some((p) => p.pid === pid) }));
+      const mine = rows.find((row) => row.me);
       match.replaceChildren(
         h("h2", {}, "킬내기"),
         h("p", { class: "muted" }, "지금 진행 중인 회차가 없습니다."),
+        ...(last ? [
+          h("p", { class: "home-title" }, `지난 회차 · ${last.title} · ${dayText(last.endedAt)}`),
+          h("p", { class: "home-winner" }, `🏆 ${rows.filter((row) => row.rank === 1).map((row) => row.name).join(", ") || "우승 팀 없음"}`),
+          mine ? h("p", {}, `내 팀 ${mine.name} · ${mine.rank ? `${mine.rank}위` : "서렌"} · ${mine.score}점`) : null
+        ] : []).filter(Boolean),
+        manager ? h("a", { class: "home-main", href: "./kill.html#/home" }, "다음 회차 준비하기") : "",
         h("a", { class: "home-link", href: "./kill.html#/record" }, "기록·전적 보기 ›"));
+      rank.classList.toggle("hidden", !rows.length);
+      rank.replaceChildren(
+        h("div", { class: "home-head" }, h("h2", {}, "지난 회차 순위"), h("a", { class: "home-link", href: `./kill.html#/match/${last?.id}` }, "결과 보기 ›")),
+        rankList(rows, mine));
       return;
     }
 
     const teams = data.teams || [];
-    const pid = Object.entries(data.roster).find(([, p]) => p.uid === user.uid)?.[0];
-    const rows = rankTeams(teams, active.rules);
-    const mine = pid ? rows.find((row) => row.team.players.some((p) => p?.pid === pid)) : null;
+    const members = (team) => team.players.filter(Boolean).map((p) => p.name).join(" · ");
+    const rows = rankTeams(teams, active.rules).map(({ team, score, rank: place }) => ({
+      rank: place, name: team.name, members: members(team), score: score.score, target: score.target, reached: score.reached,
+      me: Boolean(pid) && team.players.some((p) => p?.pid === pid)
+    }));
+    const mine = rows.find((row) => row.me);
     const head = [
       h("p", { class: "home-live" }, "● 진행 중"),
       h("p", { class: "home-title" }, `${active.title} · ${MODE_LABEL[active.rules.mode]}`)
     ];
 
     if (mine) {
-      const { score, target } = mine.score;
-      const width = Math.max(0, Math.min(100, (score / (target || 1)) * 100));
+      const width = Math.max(0, Math.min(100, (mine.score / (mine.target || 1)) * 100));
       match.replaceChildren(
         ...head,
-        h("h2", {}, mine.team.name),
+        h("div", {}, h("h2", {}, mine.name), h("p", { class: "home-members" }, mine.members)),
         h("div", { class: "home-score" },
-          h("b", {}, score), h("span", {}, `/ ${target}점`),
+          h("b", {}, mine.score), h("span", {}, `/ ${mine.target}점`),
           h("strong", {}, mine.rank ? `${mine.rank}위` : "서렌")),
         h("span", { class: "home-bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
-        h("a", { class: "home-main", href: "./kill.html#/sheet" }, "점수 입력하기"));
+        h("p", { class: "home-title" }, mine.reached ? "🎯 목표를 달성했습니다." : `목표까지 ${Math.max(0, mine.target - mine.score)}점`),
+        h("a", { class: "home-main", href: "./kill.html#/sheet" }, "점수 입력하기"),
+        h("a", { class: "home-link", href: "./kill.html#/teams" }, "팀 전체 보기 ›"));
     } else {
       match.replaceChildren(
         ...head,
         h("p", { class: "muted" }, data.teams ? `${teams.length}팀이 경기 중입니다.` : "팀을 불러오는 중입니다…"),
         h("a", { class: "home-main", href: "./kill.html#/teams" }, "팀 보기"),
-        isChannelManager(context) ? h("a", { class: "home-link", href: "./kill.html#/operate" }, "경기 운영 ›") : "");
+        manager ? h("a", { class: "home-link", href: "./kill.html#/operate" }, "경기 운영 ›") : "");
     }
 
     rank.classList.toggle("hidden", !rows.length);
-    const top = rows.slice(0, 3);
-    if (mine && !top.includes(mine)) top.push(mine);
     rank.replaceChildren(
-      h("div", { class: "home-head" }, h("h2", {}, "실시간 순위"), h("a", { class: "home-link", href: "./kill.html#/home" }, "전체 ›")),
-      h("ol", {}, top.map((row) => h("li", { class: row === mine ? "me" : "" },
-        h("i", {}, row.rank ?? "—"),
-        h("span", {}, row.team.name, row === mine ? h("em", {}, "내 팀") : null),
-        h("b", {}, `${row.score.score}점`)))));
+      h("div", { class: "home-head" }, h("h2", {}, "실시간 순위"), h("a", { class: "home-link", href: "./kill.html#/home" }, "자세히 ›")),
+      rankList(rows, mine));
   };
 
   const watchTeamsOf = (mid) => {
@@ -128,9 +156,9 @@ async function loadBingo({ user, context, root }) {
     ]);
     const mine = new Map([...owned.docs, ...invited.docs].map((item) => [item.id, { id: item.id, ...item.data() }]));
     const when = (room) => room.updatedAt?.toMillis?.() || room.createdAt?.toMillis?.() || 0;
-    const room = [...mine.values()].filter((item) => item.status !== "closed").sort((a, b) => when(b) - when(a))[0];
+    const open = [...mine.values()].filter((item) => item.status !== "closed").sort((a, b) => when(b) - when(a));
 
-    if (!room) {
+    if (!open.length) {
       root.replaceChildren(
         h("h2", {}, "내 빙고방"),
         h("p", { class: "muted" }, "참여 중인 빙고방이 없습니다."),
@@ -138,11 +166,10 @@ async function loadBingo({ user, context, root }) {
       return;
     }
 
-    const board = await getDoc(doc(db, ...channel, "bingoBoards", room.id)).catch(() => null);
-    const progress = boardProgress(room, board?.exists() ? board.data() : null);
-    root.replaceChildren(
-      h("h2", {}, "내 빙고방"),
-      h("a", {
+    const items = await Promise.all(open.slice(0, 3).map(async (room) => {
+      const board = await getDoc(doc(db, ...channel, "bingoBoards", room.id)).catch(() => null);
+      const progress = boardProgress(room, board?.exists() ? board.data() : null);
+      return h("a", {
         class: "home-room",
         href: "./bingo-room.html",
         onclick: () => {
@@ -152,7 +179,11 @@ async function loadBingo({ user, context, root }) {
       },
       miniBoard(progress),
       h("span", {}, h("b", {}, room.name), h("small", {}, `${progress.completed}줄 완성 · ${progress.checked.size}/${progress.total}칸`)),
-      h("em", { "aria-hidden": "true" }, "›")));
+      h("em", { "aria-hidden": "true" }, "›"));
+    }));
+    root.replaceChildren(
+      h("div", { class: "home-head" }, h("h2", {}, "내 빙고방"), h("a", { class: "home-link", href: "./bingo.html" }, open.length > 3 ? `전체 ${open.length}개 ›` : "전체 ›")),
+      ...items);
   } catch (error) {
     console.error("홈 빙고방 조회 실패", error);
     root.replaceChildren(h("h2", {}, "내 빙고방"), h("p", { class: "muted" }, "빙고방을 불러오지 못했습니다."),
