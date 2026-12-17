@@ -76,7 +76,21 @@ function myTeam() {
   return mid && pid ? app.teams(mid)?.find((t) => t.players.some((p) => p?.pid === pid)) : null;
 }
 
+// PC에서는 킬내기 메뉴를 왼쪽 메뉴의 '킬내기' 아래로 옮기고, 좁은 화면에서는 본문 위에 둔다.
+const sideMenu = window.matchMedia("(min-width:1024px)");
+
+function placeNav() {
+  const links = document.getElementById("topbarPrimaryLinks");
+  if (sideMenu.matches && links) {
+    if (links.nextElementSibling !== nav) links.after(nav);
+  } else if (nav.parentElement !== content) {
+    content.prepend(nav);
+  }
+}
+sideMenu.addEventListener("change", placeNav);
+
 function drawNav() {
+  placeNav();
   const [page] = location.hash.replace(/^#\//, "").split("/");
   const mine = myTeam();
   const item = (path, label, pages) => h("button", { type: "button", class: pages.includes(page || "home") ? "on" : "", onclick: () => app.go(path) }, label);
@@ -99,6 +113,16 @@ function drawNav() {
   }
 }
 
+// 화면 제목. 시트·팀 보기·결과 화면은 자체 제목이 있다.
+const PAGE_HEADS = {
+  home: ["경기 현황", "진행 중인 회차와 실시간 순위를 봅니다."],
+  record: ["기록·전적", "지난 회차 결과와 개인 전적을 모았습니다."],
+  operate: ["경기 운영", "진행 중인 경기의 규칙, 참가 팀, 마감을 관리합니다."],
+  roster: ["명단·티어", "참가자 닉네임과 티어를 정합니다."],
+  settings: ["설정", "새 회차에 적용되는 기본 규칙과 맵, 방송 화면입니다."],
+  setup: ["회차 준비", "규칙, 참가자, 팀 편성, 확인 순서로 진행합니다."]
+};
+
 function route() {
   let [page = "home", a, b] = location.hash.replace(/^#\//, "").split("/");
   if (!page) page = "home";
@@ -119,6 +143,8 @@ function route() {
   viewKey = key;
   viewRoot.replaceChildren();
   const host = h("div", { class: `k-view k-${page}` });
+  const head = PAGE_HEADS[page];
+  if (head) viewRoot.append(h("header", { class: "page-head" }, h("div", {}, h("h1", {}, head[0]), h("p", {}, head[1]))));
   viewRoot.append(host);
   const views = {
     home: () => homeView(app, host),

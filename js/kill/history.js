@@ -58,7 +58,15 @@ export function matchView(app, root, { matchId }) {
       h("section", { class: "panel" },
         h("div", { class: "k-title-row" }, h("h2", {}, match.title), h("span", { class: "k-chip" }, STATUS_LABEL[match.status])),
         h("p", { class: "muted" }, `${dateText(match.startedAt)} 시작${match.endedAt ? ` · ${dateText(match.endedAt)} 종료` : ""} · ${rulesSummary(match.rules)}`),
-        winners ? h("p", { class: "k-winner" }, winners.length ? `🏆 ${winners.map((t) => t.name).join(", ")}` : "우승 팀 없음") : null,
+        winners ? (winners.length
+          ? h("div", { class: "home-podium k-podium" }, [2, 1, 3].map((place) => {
+            const list = match.result.teams.filter((t) => t.rank === place);
+            return h("div", { class: `place p${place}` },
+              h("span", {}, place === 1 ? "🏆 1위" : `${place}위`),
+              h("b", {}, list.map((t) => t.name).join(", ") || "—"),
+              h("small", {}, list[0] ? `${list[0].score}점` : ""));
+          }))
+          : h("p", { class: "k-winner" }, "우승 팀 없음")) : null,
         h("div", { class: "k-toolbar" },
           button("CSV 내려받기 (엑셀)", () => run(() => exportMatch(app, match)), "ghost"),
           mine ? button("내 팀 시트", () => app.go(`sheet/${matchId}/${mine.id}`), "ghost") : null,

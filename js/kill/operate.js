@@ -5,6 +5,7 @@ import {
   TEAM_SIZE, autoTeamName, hasPartialInput, botExceedsKills, newId, normalizeName, num, parseCount, rankTeams, teamBase
 } from "./calc.js";
 import { rulesForm, rulesSummary } from "./forms.js";
+import { createNewMatch } from "./home.js";
 import { askText, button, dateText, field, h, liveView, modal, rankTable, run, showConfirm, toast } from "./ui.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -166,7 +167,12 @@ export function operateView(app, root) {
   function render() {
     if (!app.isManager) return h("p", { class: "k-empty" }, "관리자만 볼 수 있습니다.");
     const match = current();
-    if (!match) return h("section", { class: "panel" }, h("p", { class: "k-empty" }, "진행 중인 회차가 없습니다."), button("홈으로", () => app.go("home")));
+    if (!match) return h("section", { class: "panel k-blank" },
+      h("h3", {}, "진행 중인 회차가 없습니다"),
+      h("p", { class: "muted" }, "회차를 시작하면 규칙, 참가 팀, 마감을 여기에서 관리합니다."),
+      h("div", { class: "k-blank-actions" },
+        button("+ 새 회차 만들기", () => createNewMatch(app), "primary"),
+        button("경기 현황으로", () => app.go("home"), "ghost")));
     const teams = app.teams(match.id);
     if (!teams) return h("p", { class: "k-empty" }, "불러오는 중입니다…");
     const ranked = rankTeams(teams, match.rules);

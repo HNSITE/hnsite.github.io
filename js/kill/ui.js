@@ -62,6 +62,7 @@ export function modal({ title, body, actions = [], wide = false }) {
   const close = () => {
     layer.remove();
     document.removeEventListener("keydown", onKey);
+    window.removeEventListener("hashchange", close);
   };
   const onKey = (event) => { if (event.key === "Escape") close(); };
   const footer = h("div", { class: "k-modal-actions" },
@@ -75,6 +76,8 @@ export function modal({ title, body, actions = [], wide = false }) {
       h("h2", {}, title), h("div", { class: "k-modal-body" }, body), footer));
   document.body.append(layer);
   document.addEventListener("keydown", onKey);
+  // 뒤로 가기 등으로 화면이 바뀌면 창도 닫는다.
+  window.addEventListener("hashchange", close);
   layer.querySelector("input, select, textarea")?.focus();
   return close;
 }

@@ -48,11 +48,14 @@ export function homeView(app, root) {
             app.isManager ? button("경기 운영 ›", () => app.go("operate"), "ghost") : null)),
         teams ? rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? (tid) => app.go(`sheet/${active.id}/${tid}`) : null }) : h("p", { class: "k-empty" }, "불러오는 중입니다…")));
     } else {
-      out.push(h("section", { class: "k-hero" },
+      const empty = !Object.keys(app.roster).length;
+      const steps = [["참가자 고르기", "명단에서 오늘 할 사람을 체크"], ["팀 짜기", "티어에 맞춰 자동 또는 직접"], ["경기 시작", "팀마다 점수 시트가 생김"], ["점수 입력", "순위가 바로 갱신됨"]];
+      out.push(h("section", { class: "k-hero k-idle" },
         h("div", {}, h("h2", {}, "진행 중인 회차가 없습니다"),
           h("p", {}, app.isManager ? "명단과 티어를 정해 두면 회차를 1분이면 만들 수 있습니다." : "관리자가 회차를 시작하면 여기에 내 팀 시트와 순위가 나타납니다.")),
-        app.isManager ? button("+ 새 회차 만들기", () => createNewMatch(app), "primary big") : null));
-      if (app.isManager && !Object.keys(app.roster).length) {
+        app.isManager ? button("+ 새 회차 만들기", () => createNewMatch(app), "primary big") : null,
+        h("ol", { class: "k-flow" }, steps.map(([title, text], index) => h("li", {}, h("i", {}, index + 1), h("b", {}, title), h("small", {}, text))))));
+      if (app.isManager && empty) {
         out.push(h("section", { class: "panel" },
           h("h3", {}, "처음이라면 이 순서로"),
           h("ol", { class: "k-guide" },
@@ -62,8 +65,9 @@ export function homeView(app, root) {
       }
     }
 
+    const lower = [];
     if (app.isManager && drafts.length) {
-      out.push(h("section", { class: "panel" },
+      lower.push(h("section", { class: "panel" },
         h("div", { class: "k-title-row" }, h("h3", {}, "준비 중인 회차"),
           active ? button("+ 새 회차 준비", () => createNewMatch(app), "ghost") : null),
         drafts.map((m) => h("button", { type: "button", class: "k-item", onclick: () => app.go(`setup/${m.id}`) },
@@ -73,13 +77,14 @@ export function homeView(app, root) {
     }
 
     if (ended.length) {
-      out.push(h("section", { class: "panel" },
+      lower.push(h("section", { class: "panel" },
         h("div", { class: "k-title-row" }, h("h3", {}, "최근 결과"), button("전체 기록 ›", () => app.go("record"), "ghost")),
-        ended.slice(0, 3).map((m) => h("button", { type: "button", class: "k-item", onclick: () => app.go(`match/${m.id}`) },
+        ended.slice(0, 5).map((m) => h("button", { type: "button", class: "k-item", onclick: () => app.go(`match/${m.id}`) },
           h("b", {}, m.title),
           h("span", {}, `🏆 ${m.result?.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ") || "우승 없음"}`),
           h("em", {}, `${STATUS_LABEL[m.status]} · ${dateText(m.endedAt)}`)))));
     }
+    if (lower.length) out.push(h("div", { class: `k-split${lower.length > 1 ? "" : " one"}` }, lower));
     return out;
   }
 
