@@ -54,7 +54,10 @@
               <p class="eyebrow">MANAGER</p>
               <h2>참가자 관리</h2>
             </div>
-            <button id="saveParticipantsButton" type="button">변경사항 저장</button>
+            <div class="participant-inline-actions">
+              <button id="saveParticipantsButton" type="button">변경사항 저장</button>
+              <button id="closeParticipantsButton" class="secondary" type="button">닫기</button>
+            </div>
           </div>
 
           <div class="participant-manager-grid">
@@ -80,14 +83,6 @@
           </div>
         </div>
 
-      <section id="resultSummaryPanel" class="panel result-summary-panel hidden">
-        <div class="section-title-row">
-          <div><p class="eyebrow">RESULT</p><h2>빙고 결과 요약</h2></div>
-          <button id="printResultButton" class="secondary compact-button" type="button">결과 인쇄</button>
-        </div>
-        <div id="resultSummaryGrid" class="result-summary-grid"></div>
-      </section>
-
       <div class="room-layout">
         <section class="room-board" aria-label="빙고판">
           <p class="room-score">
@@ -102,6 +97,14 @@
         </section>
 
         <aside class="room-side">
+          <section id="resultSummaryPanel" class="panel result-summary-panel hidden">
+            <div class="section-title-row">
+              <h2>빙고 결과 요약</h2>
+              <button id="printResultButton" class="secondary compact-button" type="button">결과 인쇄</button>
+            </div>
+            <div id="resultSummaryGrid" class="result-summary-grid"></div>
+          </section>
+
           <div class="room-chicken">
             <b>먹은 치킨</b>
             <button id="decreaseChickenButton" class="secondary" type="button" aria-label="치킨 하나 빼기">−</button>
