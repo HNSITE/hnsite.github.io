@@ -7,7 +7,7 @@
   font-family:"Noto Sans KR",system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   color:var(--d-text);background:var(--d-bg);
 }
-body,body.app-page,body.login-page{background:var(--d-bg);color:var(--d-text);word-break:keep-all;overflow-wrap:anywhere}
+body,body.app-page,body.login-page{background:var(--d-bg);color:var(--d-text);word-break:keep-all;overflow-wrap:break-word}
 /* 킬내기의 어두운 화면: 위·아래 메뉴까지 같이 어둡게 */
 body[data-theme="dark"]{--d-bg:#14121d;--d-card:#1d1a29;--d-line:#383250;--d-line-strong:#4a4368;--d-text:#eceaf6;--d-muted:#a49dbb;--d-deep:#c3b4f5;--d-soft:#332a55;color-scheme:dark}
 body[data-theme="dark"] .app-topbar .topbar-dropdown-menu,body[data-theme="dark"] .app-topbar .topbar-compact-trigger{background:var(--d-card);color:var(--d-text);border-color:var(--d-line)}
