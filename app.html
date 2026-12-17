@@ -26,6 +26,7 @@
   />
   <link rel="stylesheet" href="./assets/design.css" />
   <link rel="stylesheet" href="./assets/dark.css" />
+  <link rel="stylesheet" href="./assets/desktop.css" />
 </head>
 
 <body class="app-page">
@@ -61,7 +62,13 @@
 
       <p id="welcomeText" class="hidden"></p>
 
-      <h1 class="home-heading">오늘 현황</h1>
+      <header class="page-head">
+        <div>
+          <h1>오늘 현황</h1>
+          <p id="homeSubtitle"></p>
+        </div>
+        <div id="homeActions" class="page-actions"></div>
+      </header>
       <div id="homeDashboard" class="home-grid"></div>
 
 

@@ -26,6 +26,7 @@
   />
   <link rel="stylesheet" href="./assets/design.css" />
   <link rel="stylesheet" href="./assets/dark.css" />
+  <link rel="stylesheet" href="./assets/desktop.css" />
 </head>
 
 <body class="app-page">
@@ -64,278 +65,82 @@
       class="hidden"
     >
 
-      <section class="channel-hero">
-
-        <p class="eyebrow">
-          HNSITE CHANNEL
-        </p>
-
-        <h1>
-          사용할 채널을 선택하세요
-        </h1>
-
-      </section>
-
-
-      <!-- =====================================
-           즐겨찾는 채널
-      ====================================== -->
-
-      <section
-        id="favoriteChannelSection"
-        class="channel-section favorite-channel-section hidden"
-      >
-
-        <div class="channel-section-head">
-
-          <div>
-            <p class="eyebrow">
-              FAVORITES
-            </p>
-
-            <h2>
-              즐겨찾는 채널
-            </h2>
-          </div>
-
-          <span
-            id="favoriteChannelCount"
-            class="channel-count-badge"
-          ></span>
-
+      <header class="page-head">
+        <div>
+          <h1>채널</h1>
+          <p>들어갈 채널을 고르세요. ☆를 누른 채널은 맨 위에 모입니다.</p>
         </div>
-
-        <div
-          id="favoriteChannelList"
-          class="channel-grid"
-        ></div>
-
-      </section>
-
-
-      <!-- =====================================
-           내가 소유한 채널
-      ====================================== -->
-
-      <section
-        id="ownedChannelSection"
-        class="channel-section hidden"
-      >
-
-        <div class="channel-section-head">
-
-          <div>
-            <p class="eyebrow">
-              MY CHANNEL
-            </p>
-
-            <h2>
-              내 채널
-            </h2>
-          </div>
-
-
-          <span
-            id="ownedChannelCount"
-            class="channel-count-badge"
-          ></span>
-
-        </div>
-
-
-        <div
-          id="ownedChannelList"
-          class="channel-grid"
-        ></div>
-
-      </section>
-
-
-      <!-- =====================================
-           가입한 채널
-      ====================================== -->
-
-      <section
-        id="joinedChannelSection"
-        class="channel-section hidden"
-      >
-
-        <div class="channel-section-head">
-
-          <div>
-            <p class="eyebrow">
-              MEMBERSHIP
-            </p>
-
-            <h2>
-              가입한 채널
-            </h2>
-          </div>
-
-
-          <span
-            id="joinedChannelCount"
-            class="channel-count-badge"
-          ></span>
-
-        </div>
-
-
-        <div
-          id="joinedChannelList"
-          class="channel-grid"
-        ></div>
-
-
-        <div
-          id="joinedChannelPagination"
-          class="channel-pagination hidden"
-        >
-
-          <span
-            id="joinedChannelPageSummary"
-            class="channel-page-summary"
-          ></span>
-
-
-          <div class="channel-page-buttons">
-
-            <button
-              id="joinedChannelPrev"
-              class="secondary"
-              type="button"
-            >
-              이전
-            </button>
-
-
-            <span
-              id="joinedChannelPageNumber"
-              class="channel-page-number"
-            ></span>
-
-
-            <button
-              id="joinedChannelNext"
-              class="secondary"
-              type="button"
-            >
-              다음
-            </button>
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-      <!-- =====================================
-           전체 채널 찾기
-      ====================================== -->
-
-      <section class="channel-section channel-find-section">
-
-        <div class="channel-section-head">
-
-          <div>
-
-            <p class="eyebrow">
-              FIND CHANNEL
-            </p>
-
-            <h2 id="channelFindTitle">
-              채널 찾기
-            </h2>
-
-          </div>
-
-        </div>
-
-
-        <div class="channel-toolbar">
-
-          <div class="channel-search-wrap">
-
-            <input
-              id="channelSearch"
-              class="channel-search-input"
-              type="search"
-              placeholder="채널 이름 검색"
-              autocomplete="off"
-              aria-label="채널 검색"
-            />
-
-          </div>
-
-
-          <button
-            id="requestChannelCreationButton"
-            class="channel-request-button hidden"
-            type="button"
-          >
+        <div class="page-actions">
+          <button id="requestChannelCreationButton" class="channel-request-button page-button hidden" type="button">
             채널 생성 신청하기
           </button>
-
+          <button id="headCreateChannelButton" class="page-button primary hidden" type="button">
+            ＋ 채널 생성
+          </button>
         </div>
+      </header>
 
+      <p id="channelMessage" class="message"></p>
 
-        <p
-          id="channelMessage"
-          class="message"
-        ></p>
+      <section id="favoriteChannelSection" class="ch-section hidden">
+        <div class="ch-section-head">
+          <h2>즐겨찾는 채널</h2>
+          <span id="favoriteChannelCount" class="ch-count"></span>
+        </div>
+        <div id="favoriteChannelList" class="ch-grid"></div>
+      </section>
 
+      <section id="ownedChannelSection" class="ch-section hidden">
+        <div class="ch-section-head">
+          <h2>내 채널</h2>
+          <span id="ownedChannelCount" class="ch-count"></span>
+        </div>
+        <div id="ownedChannelList" class="ch-grid"></div>
+      </section>
 
-        <div
-          id="channelList"
-          class="channel-grid"
-        ></div>
+      <section id="joinedChannelSection" class="ch-section hidden">
+        <div class="ch-section-head">
+          <h2>가입한 채널</h2>
+          <span id="joinedChannelCount" class="ch-count"></span>
+        </div>
+        <div id="joinedChannelList" class="ch-grid"></div>
 
-
-        <div
-          id="channelPagination"
-          class="channel-pagination hidden"
-        >
-
-          <span
-            id="channelPageSummary"
-            class="channel-page-summary"
-          ></span>
-
-
+        <div id="joinedChannelPagination" class="channel-pagination hidden">
+          <span id="joinedChannelPageSummary" class="channel-page-summary"></span>
           <div class="channel-page-buttons">
-
-            <button
-              id="channelPrevButton"
-              class="secondary"
-              type="button"
-            >
-              이전
-            </button>
-
-
-            <span
-              id="channelPageNumber"
-              class="channel-page-number"
-            ></span>
-
-
-            <button
-              id="channelNextButton"
-              class="secondary"
-              type="button"
-            >
-              다음
-            </button>
-
+            <button id="joinedChannelPrev" class="secondary" type="button">이전</button>
+            <span id="joinedChannelPageNumber" class="channel-page-number"></span>
+            <button id="joinedChannelNext" class="secondary" type="button">다음</button>
           </div>
+        </div>
+      </section>
 
+      <section class="ch-section">
+        <div class="ch-section-head">
+          <h2 id="channelFindTitle">채널 찾기</h2>
+          <input
+            id="channelSearch"
+            class="ch-search"
+            type="search"
+            placeholder="채널 이름 검색"
+            autocomplete="off"
+            aria-label="채널 검색"
+          />
         </div>
 
+        <div id="channelList" class="ch-grid"></div>
+
+        <div id="channelPagination" class="channel-pagination hidden">
+          <span id="channelPageSummary" class="channel-page-summary"></span>
+          <div class="channel-page-buttons">
+            <button id="channelPrevButton" class="secondary" type="button">이전</button>
+            <span id="channelPageNumber" class="channel-page-number"></span>
+            <button id="channelNextButton" class="secondary" type="button">다음</button>
+          </div>
+        </div>
       </section>
 
     </div>
-
   </main>
 
 

@@ -1,5 +1,5 @@
 const CACHE_NAME =
-  "hnsite-cache-v3";
+  "hnsite-cache-v4";
 
 
 const APP_SHELL = [
@@ -12,6 +12,7 @@ const APP_SHELL = [
   "./kill.html",
   "./assets/styles.css",
   "./assets/design.css",
+  "./assets/desktop.css",
   "./js/theme.js",
   "./manifest.webmanifest"
 ];
