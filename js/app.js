@@ -472,12 +472,30 @@ onAuthStateChanged(
         </p>
 
         <button
-          id="backLogin"
+          id="retryLoad"
           type="button"
         >
-          로그인 화면으로
+          다시 시도
+        </button>
+
+        <button
+          id="backLogin"
+          class="secondary"
+          type="button"
+        >
+          다른 계정으로 로그인
         </button>
       `;
+
+      // 잠깐의 오류로 로그아웃되지 않게, 먼저 다시 시도하게 한다.
+      document
+        .getElementById(
+          "retryLoad"
+        )
+        .addEventListener(
+          "click",
+          () => location.reload()
+        );
 
 
       document

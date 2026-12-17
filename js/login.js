@@ -1,9 +1,7 @@
 import { auth, db } from "./firebase-config.js";
 import {
-  browserLocalPersistence,
   GoogleAuthProvider,
   onAuthStateChanged,
-  setPersistence,
   signInWithPopup,
   signOut
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
@@ -28,21 +26,20 @@ const loginMessage = document.getElementById("loginMessage");
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
+// 로그인은 Firebase 기본 설정만으로 브라우저를 껐다 켜도 유지된다.
+// 여기서 저장 위치를 바꾸면, 열어 둔 다른 탭이 로그아웃된 줄 알고 로그인 화면으로 튕긴다.
 let busy = false;
-const persistenceReady = setPersistence(auth, browserLocalPersistence).catch((error) => {
-  console.error("로그인 유지 설정 실패", error);
-});
 
 function setMessage(text, success = false) {
   loginMessage.textContent = text || "";
   loginMessage.classList.toggle("success", success);
 }
 
-function setBusy(value) {
+function setBusy(value, text = "Google 계정 확인 중...") {
   busy = value;
   googleLoginButton.disabled = value;
   const label = googleLoginButton.querySelector("span:last-child");
-  if (label) label.textContent = value ? "Google 계정 확인 중..." : "Google 계정으로 로그인";
+  if (label) label.textContent = value ? text : "Google 계정으로 로그인";
 }
 
 // 고른 이름 후보를 앞에서부터 잡는다. 하나라도 잡으면 true.
@@ -180,11 +177,15 @@ async function handleUser(user) {
   }
 }
 
+// 저장된 로그인을 확인하는 동안에는 버튼을 잠가 둔다. 확인이 끝나지 않으면 8초 뒤에 연다.
+const unlock = setTimeout(() => { if (!busy) setBusy(false); }, 8000);
+
 onAuthStateChanged(auth, async (user) => {
-  await persistenceReady;
-  if (!user || busy) return;
+  clearTimeout(unlock);
+  if (busy) return;
+  if (!user) return setBusy(false);
   try {
-    setBusy(true);
+    setBusy(true, "자동 로그인 중...");
     await handleUser(user);
   } catch (error) {
     console.error("로그인 사용자 초기화 실패", error);
@@ -199,7 +200,6 @@ googleLoginButton.addEventListener("click", async () => {
   setMessage("");
 
   try {
-    await persistenceReady;
     const result = await signInWithPopup(auth, provider);
     await handleUser(result.user);
   } catch (error) {
