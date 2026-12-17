@@ -2,7 +2,7 @@
 
 import * as store from "./store.js";
 import { TEAM_SIZE, autoTeamName, newId, normalizeName, num, parseCount, teamBase } from "./calc.js";
-import { autoAssign, orderBySkill, seededRandom, splitSlots, spreadOf } from "./assign.js";
+import { autoAssign, fillRemaining, orderBySkill, seededRandom, splitSlots, spreadOf } from "./assign.js";
 import { rulesForm, rulesSummary } from "./forms.js";
 import { askText, button, dateText, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
 
@@ -17,6 +17,8 @@ export function setupView(app, root, { matchId }) {
   let search = "";
   let picked = null;
   let grouping = null; // 묶음을 고르는 중이면 Set
+  let find = ""; // 팀 편성에서 이름 찾기
+  let poolBySlot = false; // 명단을 자리 후보별로 볼지
 
   const size = () => TEAM_SIZE[d.rules.mode];
   const tiers = () => app.settings.tiers;
@@ -412,67 +414,133 @@ export function setupView(app, root, { matchId }) {
     });
   }
 
+  function fillLeft() {
+    const people = info();
+    if (d.candidates.some((pid) => people[pid].goal === null)) return toast("미배정 인원의 점수를 먼저 입력해 주세요.", "error");
+    const { order } = classes(people);
+    const result = fillRemaining({ mode: d.rules.mode, candidates: d.candidates, order: order.concat(d.groups.flatMap((g) => g.members)), groups: d.groups, teams: d.teams, info: people });
+    if (result.errors.length) return toast(result.errors[0], "error");
+    d.teams = result.teams.map((item, i) => ({ ...(d.teams[i] || emptyTeam()), slots: item.slots, pins: item.pins }));
+    picked = null;
+    renameAuto(people);
+    change();
+  }
+
+  async function rename(teamId) {
+    const before = d.teams.find((t) => t.id === teamId);
+    const name = await askText("팀 이름", "비워 두면 첫 번째 선수 이름으로 자동으로 정해집니다.", { required: false, value: before.custom ? before.name : "" });
+    const team = d.teams.find((t) => t.id === teamId);
+    if (name === null || !team) return;
+    team.custom = Boolean(name);
+    if (name) team.name = name.slice(0, 30);
+    renameAuto(info());
+    change();
+  }
+
+  const pick = (pid) => { picked = picked === pid ? null : pid; screen.redraw(); };
+  const tierClass = (person) => (person.tierId ? `k-t${person.tierOrder % 6}` : "k-tn");
+  const tierMark = (person) => (person.tierId ? person.tierName.match(/^\d+/)?.[0] || person.tierName.slice(0, 1) : "?");
+
   function stepTeams() {
     const people = info();
     ensureTeams();
-    const placed = new Set(d.teams.flatMap((t) => t.slots.filter(Boolean)));
-    const left = d.candidates.filter((pid) => !placed.has(pid));
-    const { classes: split } = classes(people);
-    const chip = (pid) => h("button", {
-      type: "button", draggable: "true", class: `k-person ${picked === pid ? "picked" : ""} ${placed.has(pid) ? "used" : ""}`,
-      ondragstart: (e) => e.dataTransfer.setData("text/plain", pid),
-      onclick: () => { picked = picked === pid ? null : pid; screen.redraw(); }
-    }, people[pid].name, h("small", {}, ` ${people[pid].tierName}·${people[pid].goal ?? "?"}`));
+    const spots = new Map();
+    d.teams.forEach((team, t) => team.slots.forEach((pid, s) => { if (pid) spots.set(pid, { t, s }); }));
+    const chosen = d.candidates.filter((pid) => people[pid]);
+    const left = chosen.filter((pid) => !spots.has(pid));
+    const groupNo = new Map(d.groups.flatMap((group, i) => group.members.map((pid) => [pid, i + 1])));
+    const query = normalizeName(find);
+    const hit = (pid) => Boolean(query) && [people[pid].name, ...(app.roster[pid]?.prev || [])].some((name) => normalizeName(name).includes(query));
+    const drag = (pid) => ({ draggable: "true", ondragstart: (e) => e.dataTransfer.setData("text/plain", pid) });
+
+    const chip = (pid) => {
+      const spot = spots.get(pid);
+      return h("button", {
+        type: "button", ...drag(pid),
+        class: `k-chipname ${spot ? "used" : ""} ${picked === pid ? "picked" : ""} ${hit(pid) ? "hit" : ""}`,
+        "aria-pressed": String(picked === pid),
+        title: `${people[pid].name} · ${people[pid].tierName} · ${spot ? d.teams[spot.t].name : "아직 팀 없음"}`,
+        onclick: () => pick(pid)
+      }, h("span", {}, groupNo.has(pid) ? `🔗${groupNo.get(pid)} ` : "", people[pid].name), spot ? h("small", {}, `${spot.t + 1}팀`) : null);
+    };
+
+    // 명단은 티어별로 보여 주고, 랜덤 편성의 자리 후보는 따로 볼 수 있게 남긴다.
+    const byName = (a, b) => people[a].name.localeCompare(people[b].name, "ko");
+    const rows = poolBySlot
+      ? [
+        ...d.groups.map((group, i) => ({ label: `묶음 ${i + 1}`, cls: "k-tn", list: group.members.filter((pid) => people[pid]) })),
+        ...classes(people).classes.map((list, i) => ({ label: `${i + 1}번 자리`, cls: "k-tn", list }))
+      ]
+      : [...tiers().map((tier, i) => ({ id: tier.id, label: tier.name, cls: `k-t${i % 6}` })), { id: null, label: "미배정", cls: "k-tn" }]
+        .map((row) => ({ ...row, list: chosen.filter((pid) => people[pid].tierId === row.id).sort(byName) }));
+    const view = (label, bySlot) => button(label, () => { poolBySlot = bySlot; screen.redraw(); }, poolBySlot === bySlot ? "small" : "ghost small", { "aria-pressed": String(poolBySlot === bySlot) });
 
     const pool = h("section", { class: "panel k-pool" },
-      h("h3", {}, `남은 인원 ${left.length}명`),
-      h("p", { class: "muted" }, picked ? `${people[picked]?.name}님을 넣을 자리를 누르세요.` : "이름을 누른 뒤 자리를 누르거나 끌어다 놓으세요."),
-      d.groups.map((g, i) => h("div", { class: "k-pool-row" }, h("h4", {}, `묶음 ${i + 1}`), h("div", { class: "k-chips" }, g.members.filter((pid) => people[pid]).map(chip)))),
-      split.map((list, i) => h("div", { class: "k-pool-row" }, h("h4", {}, `${i + 1}번 자리 후보 (${list.length})`), h("div", { class: "k-chips" }, list.map(chip)))),
-      button("동티어 순서 다시 섞기", () => { d.seed += 1; change(); }, "ghost small"));
+      h("div", { class: "k-pool-head" }, h("b", {}, `참가 ${chosen.length}명`), view("티어별", false), view("자리별", true)),
+      rows.filter((row) => row.list.length).map((row) => h("div", { class: "k-tier-row" },
+        h("div", { class: "k-tier-label" }, h("b", { class: row.cls }, row.label), h("small", {}, `${row.list.length}명`),
+          h("small", {}, `남음 ${row.list.filter((pid) => !spots.has(pid)).length}`)),
+        h("div", { class: "k-tier-names" }, row.list.map(chip)))),
+      poolBySlot ? button("동티어 순서 다시 섞기", () => { d.seed += 1; change(); }, "ghost small") : null);
+
+    // 가장 흔한 티어 합과 다른 팀을 표시해 균형을 한눈에 보게 한다.
+    const sums = d.teams.filter((team) => team.slots.every(Boolean)).map((team) => teamBase(snapshotPlayers(team, people), d.rules).goalSum);
+    const times = (value) => sums.filter((sum) => sum === value).length;
+    const usual = sums.length ? [...sums].sort((a, b) => times(b) - times(a) || a - b)[0] : null;
 
     const cards = d.teams.map((team, t) => {
       const base = teamBase(snapshotPlayers(team, people), d.rules);
       const count = team.slots.filter(Boolean).length;
       const bad = team.slots.some((pid) => pid && (people[pid].goal === null || people[pid].death === null)) || (count && base.base <= 0);
-      return h("section", { class: `k-team-card ${bad ? "bad" : ""}` },
-        h("header", {},
-          h("input", { value: team.name, maxlength: "30", "aria-label": "팀 이름", "data-keep": `name-${team.id}`,
-            onchange: (e) => { team.custom = Boolean(e.target.value.trim()); team.name = e.target.value.trim() || team.name; renameAuto(info()); change(); } }),
-          team.custom ? button("↺", () => { team.custom = false; renameAuto(info()); change(); }, "ghost small", { title: "자동 이름으로" }) : null,
-          !count && d.teams.length > 1 ? button("✕", () => { d.teams.splice(t, 1); renameAuto(info()); change(); }, "ghost small", { title: "빈 팀 삭제" }) : null),
-        team.slots.map((pid, s) => h("div", {
-          class: `k-slot ${picked && !pid ? "drop" : ""}`,
+      const level = count === size() && base.goalSum !== usual ? (base.goalSum > usual ? "high" : "low") : "";
+      return h("section", { class: `k-team-card ${bad ? "bad" : level}` },
+        h("header", { title: `티어 합 ${base.goalSum} · 기준 ${base.base}${base.extra ? ` (보정 +${base.extra})` : ""} · 목표 ${base.target}` },
+          team.name === `${t + 1}팀` ? null : h("i", {}, t + 1),
+          h("button", { type: "button", class: "k-team-title", title: "팀 이름 바꾸기", onclick: () => rename(team.id) }, team.name),
+          h("b", {}, `${level === "high" ? "▲" : level === "low" ? "▼" : ""}${base.target}점`),
+          !count && d.teams.length > 1 ? button("✕", () => { d.teams.splice(t, 1); renameAuto(info()); change(); }, "ghost small", { title: "빈 팀 삭제", "aria-label": `${t + 1}번 팀 삭제` }) : null),
+        team.slots.map((pid, s) => h("button", {
+          type: "button",
+          class: `k-slot ${pid ? "" : "empty"} ${pid && picked === pid ? "picked" : ""} ${picked && !pid ? "drop" : ""} ${pid && hit(pid) ? "hit" : ""}`,
+          "aria-label": `${t + 1}번 팀 ${s + 1}번 자리 ${pid ? people[pid].name : "비어 있음"}${team.pins[s] ? " (고정)" : ""}`,
+          ...(pid ? { ...drag(pid), title: `${people[pid].name} · ${people[pid].tierName}` } : {}),
           ondragover: (e) => e.preventDefault(),
-          ondrop: (e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); if (d.candidates.includes(id)) place(id, t, s); }
-        },
-          h("span", { class: "no" }, s + 1),
-          h("button", {
-            type: "button", class: `who ${pid && picked === pid ? "picked" : ""}`, draggable: pid ? "true" : "false",
-            ondragstart: (e) => pid && e.dataTransfer.setData("text/plain", pid),
-            onclick: () => {
-              if (picked) return place(picked, t, s);
-              if (pid) { picked = pid; screen.redraw(); }
-            }
-          }, pid ? [h("b", {}, people[pid].name), h("small", {}, `${people[pid].tierName} · 목표 ${people[pid].goal ?? "?"} · 사망 −${people[pid].death ?? "?"}`)] : h("em", {}, "빈 자리")),
-          pid ? [
-            button("📌", () => { team.pins[s] = !team.pins[s]; change(); }, team.pins[s] ? "small on" : "ghost small", { title: "랜덤에서 자리 고정", "aria-pressed": String(team.pins[s]) }),
-            button("✕", () => { team.slots[s] = null; team.pins[s] = false; picked = null; renameAuto(info()); change(); }, "ghost small", { title: "팀에서 빼기" })
-          ] : null)),
-        h("footer", {}, `${count}/${size()}명 · 합계 ${base.goalSum} · 기준 ${base.base}${base.extra ? ` (보정 +${base.extra})` : ""} · 목표 ${base.target}`));
+          ondrop: (e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); if (d.candidates.includes(id)) place(id, t, s); },
+          onclick: () => {
+            if (picked) return place(picked, t, s);
+            if (pid) pick(pid);
+          }
+        }, pid ? [h("i", { class: tierClass(people[pid]) }, tierMark(people[pid])), h("span", {}, people[pid].name), team.pins[s] ? "📌" : null] : h("em", {}, "빈 자리"))));
     });
+
+    const who = picked ? people[picked] : null;
+    const spot = who ? spots.get(picked) : null;
+    const pickBar = h("div", { class: `k-pick ${who ? "on" : ""}` }, who
+      ? [
+        h("span", {}, h("b", {}, who.name), ` · ${who.tierName} ${who.goal ?? "?"}점 · 사망 −${who.death ?? "?"} · ${spot ? d.teams[spot.t].name : "아직 팀 없음"}`),
+        h("small", {}, spot ? "옮길 자리를 누르세요" : "넣을 자리를 누르세요"),
+        spot ? button(d.teams[spot.t].pins[spot.s] ? "📌 고정 풀기" : "📌 자리 고정", () => { d.teams[spot.t].pins[spot.s] = !d.teams[spot.t].pins[spot.s]; change(); },
+          "ghost small", { title: "랜덤 편성에서 이 자리를 그대로 둡니다", "aria-pressed": String(Boolean(d.teams[spot.t].pins[spot.s])) }) : null,
+        spot ? button("팀에서 빼기", () => { d.teams[spot.t].slots[spot.s] = null; d.teams[spot.t].pins[spot.s] = false; picked = null; renameAuto(info()); change(); }, "ghost small") : null,
+        button("선택 해제", () => pick(picked), "ghost small")
+      ]
+      : h("span", { class: "muted" }, "이름을 누른 뒤 팀 자리를 누르면 들어가고, 사람이 있으면 서로 바뀝니다. 팀 오른쪽은 목표 점수이며 ▲▼는 티어 합이 높거나 낮은 팀입니다."));
 
     return h("div", {},
       h("div", { class: "k-toolbar" },
         button("⚖ 티어 균형 랜덤", () => autoFill(true), ""),
         button("🎲 완전 랜덤", () => autoFill(false), ""),
+        button("남은 사람 채우기", fillLeft, "", { disabled: !left.length }),
         button("+ 팀", () => { d.teams.push(emptyTeam()); renameAuto(info()); change(); }, "ghost"),
-        button("전부 비우기", () => { d.teams.forEach((team) => team.slots.forEach((_, s) => { if (!team.pins[s]) team.slots[s] = null; })); renameAuto(info()); change(); }, "ghost"),
+        button("전부 비우기", () => { d.teams.forEach((team) => team.slots.forEach((_, s) => { if (!team.pins[s]) team.slots[s] = null; })); picked = null; renameAuto(info()); change(); }, "ghost"),
         button("💰 경매 교체", auction, "ghost"),
         button("경매 내역", auctionHistory, "ghost"),
         h("span", { class: "k-grow" }),
-        h("span", { class: "k-chip" }, `${d.teams.length}팀 · 배정 ${placed.size}/${d.candidates.length} · 점수차 ${spreadOf(d.teams, people)}`)),
-      h("div", { class: "k-builder" }, pool, h("div", { class: "k-team-grid" }, cards)));
+        h("input", { type: "search", class: "k-find", placeholder: "이름 찾기", "aria-label": "이름 찾기", value: find, "data-keep": "find",
+          oninput: (e) => { find = e.target.value; screen.redraw(); } }),
+        h("span", { class: `k-chip ${left.length ? "warn" : "good"}` }, `남은 사람 ${left.length}명`),
+        h("span", { class: "k-chip" }, `${d.teams.length}팀 · 점수차 ${spreadOf(d.teams, people)}`)),
+      h("div", { class: "k-builder" }, pool, h("div", { class: "k-board" }, pickBar, h("div", { class: "k-team-grid" }, cards))));
   }
 
   /* ---------- ④ 확인·시작 ---------- */

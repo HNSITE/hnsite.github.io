@@ -20,6 +20,7 @@ import { operateView } from "./operate.js";
 import { rosterView } from "./roster.js";
 import { settingsView } from "./settings.js";
 import { matchView, recordView } from "./history.js";
+import { teamsView } from "./teams.js";
 
 const loadingPanel = document.getElementById("loadingPanel");
 const content = document.getElementById("featureContent");
@@ -82,6 +83,7 @@ function drawNav() {
   nav.replaceChildren(
     item("home", "홈", ["home"]),
     mine || (app.isManager && app.state.activeMatchId) ? item("sheet", mine ? "내 팀 시트" : "팀 시트", ["sheet"]) : "",
+    app.state.activeMatchId ? item("teams", "팀 보기", ["teams"]) : "",
     item("record", "기록·전적", ["record", "match"]),
     ...(app.isManager ? [item("operate", "경기 운영", ["operate", "setup"]), item("roster", "명단·티어", ["roster"]), item("settings", "설정", ["settings"])] : []),
     h("span", { class: "k-grow" }),
@@ -123,6 +125,7 @@ function route() {
     operate: () => operateView(app, host),
     roster: () => rosterView(app, host),
     settings: () => settingsView(app, host),
+    teams: () => teamsView(app, host),
     record: () => recordView(app, host),
     match: () => matchView(app, host, { matchId: a })
   };

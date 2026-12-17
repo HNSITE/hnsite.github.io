@@ -43,7 +43,9 @@ export function homeView(app, root) {
             : h("p", {}, app.myPid() ? "이번 회차에 참가하지 않아 순위만 볼 수 있습니다." : "관리자가 내 계정을 참가자 닉네임에 연결하면 내 팀 시트를 쓸 수 있습니다.")));
       out.push(h("section", { class: "panel" },
         h("div", { class: "k-title-row" }, h("h3", {}, "실시간 순위"),
-          app.isManager ? button("경기 운영 ›", () => app.go("operate"), "ghost") : null),
+          h("div", { class: "k-row wrap" },
+            button("전체 팀 보기 ›", () => app.go("teams"), "ghost"),
+            app.isManager ? button("경기 운영 ›", () => app.go("operate"), "ghost") : null)),
         teams ? rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? (tid) => app.go(`sheet/${active.id}/${tid}`) : null }) : h("p", { class: "k-empty" }, "불러오는 중입니다…")));
     } else {
       out.push(h("section", { class: "k-hero" },

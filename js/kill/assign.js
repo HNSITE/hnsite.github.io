@@ -68,6 +68,22 @@ export function spreadOf(teams, info) {
   return Math.max(...sums) - Math.min(...sums);
 }
 
+// 이미 앉은 사람은 그대로 두고 빈자리만 균형을 맞춰 채운다. 팀 수는 줄이지 않는다.
+export function fillRemaining({ mode, candidates, order, groups = [], teams = [], info, random = Math.random }) {
+  const size = TEAM_SIZE[mode];
+  const seated = teams.map((team) => ({ slots: team.slots, pins: team.slots.map(Boolean) }));
+  const result = autoAssign({ mode, candidates, order, groups, teams: seated, info, balance: true, relax: true, random });
+  const count = Math.max(result.teams.length, teams.length);
+  return {
+    errors: result.errors,
+    teams: Array.from({ length: count }, (_, t) => {
+      const slots = result.teams[t]?.slots || Array(size).fill(null);
+      // 고정 표시는 사용자가 정해 둔 것만 남긴다.
+      return { slots, pins: slots.map((pid, s) => Boolean(pid && teams[t]?.pins?.[s] && teams[t].slots[s] === pid)) };
+    })
+  };
+}
+
 /**
  * @returns {{teams: Array<{slots: (string|null)[], pins: boolean[]}>, errors: string[], classes: string[][]}}
  */
