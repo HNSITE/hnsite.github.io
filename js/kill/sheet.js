@@ -54,6 +54,25 @@ export function sheetView(app, root, { matchId, teamId }) {
   const canEdit = () => Boolean(match()?.status === "active" && team()?.state === "playing" && app.canWrite && canSee() && !blocked);
   const view = () => store.applyOps(server || {}, queue.pending, rules().dupAllowed);
   const rowCount = () => visibleRows(view(), team().rows);
+  // 값은 넣었지만 맵을 안 고른 라운드. 점수 계산에서 빠지므로 화면에서 알려 준다.
+  const missingMaps = () => {
+    const current = view();
+    const players = team().players;
+    return Object.keys(current).map(Number).filter((n) => hasPartialInput(current[n], players)).sort((a, b) => a - b);
+  };
+
+  function goToMap(n) {
+    if (pref.mode === "simple") {
+      document.activeElement?.blur?.();
+      simpleRound = n;
+      paintSimple();
+      bodyHost.querySelector(".k-map-pick")?.scrollIntoView({ block: "center" });
+    } else {
+      const select = grid?.inputs[`${n}:m`];
+      select?.scrollIntoView({ block: "center" });
+      select?.focus();
+    }
+  }
 
   /* ---------- 저장 대기열 ---------- */
 
@@ -211,6 +230,12 @@ export function sheetView(app, root, { matchId, teamId }) {
     else if (invalid.size) [text, kind] = [`⚠ 확인 필요 ${invalid.size}라운드`, "bad"];
     else if (busy || queue.pending.length) [text, kind] = ["저장 중…", "wait"];
     if (match().status !== "active") [text, kind] = ["읽기 전용", "wait"];
+    // 저장은 됐어도 맵이 없으면 점수에 안 들어가므로 "저장 완료" 대신 알린다.
+    const missing = kind === "ok" ? missingMaps() : [];
+    if (missing.length) {
+      return h("button", { type: "button", class: "k-save bad", onclick: () => goToMap(missing[0]) },
+        missing.length === 1 ? `⚠ ${missing[0]}라운드 맵 선택 필요` : `⚠ 맵 선택 필요 ${missing.length}곳`);
+    }
     return h("span", { class: `k-save ${kind}` }, text);
   }
 
@@ -428,8 +453,10 @@ export function sheetView(app, root, { matchId, teamId }) {
     const cycle = mapCycle(current, rules().rotation, match().maps);
     const names = (ids) => ids.map(mapName).join(", ") || "없음";
     const open = grid.cycleHost.querySelector("details")?.open;
+    const missing = missingMaps();
     grid.cycleHost.replaceChildren(h("details", { open: Boolean(open) },
-      h("summary", {}, `배틀로얄 맵 ${cycle.cycle}주기 · ${rules().dupAllowed ? "중복 허용" : "중복 경고"}`),
+      h("summary", {}, `배틀로얄 맵 ${cycle.cycle}주기 · ${rules().dupAllowed ? "중복 허용" : "중복 경고"}`,
+        missing.length ? h("b", { class: "k-need-text" }, ` · ⚠ ${missing.join(", ")}라운드는 맵을 골라야 점수에 들어갑니다`) : null),
       h("p", {}, `사용: ${names([...cycle.used])} / 남음: ${names(cycle.pool.filter((id) => !cycle.used.has(id)))}`)));
     return cycle;
   }
@@ -480,7 +507,7 @@ export function sheetView(app, root, { matchId, teamId }) {
         bots += num(round.b);
         if (!bad) points += score.total;
       }
-      item.row.className = `${round?.m ? "done" : ""} ${bad ? "invalid" : ""} ${warn ? "dup" : ""}`;
+      item.row.className = `${round?.m ? "done" : ""} ${bad ? "invalid" : ""} ${warn ? "dup" : ""} ${partial ? "nomap" : ""}`;
       item.scoreCell.textContent = bad ? "⚠ 봇" : score ? score.total : partial ? "맵?" : "";
       item.scoreCell.title = bad ? "봇킬이 팀 전체 킬보다 많습니다." : score
         ? `킬 ${score.kill} + 딜 ${score.damage} − 사망 ${score.death} + 치킨 ${score.chicken} − 봇 ${score.bot}`
@@ -753,15 +780,19 @@ export function sheetView(app, root, { matchId, teamId }) {
 
     const score = round.m ? roundScore(round, players, rules(), group) : null;
     const maps = match().maps.filter((m) => (m.group === group && m.active !== false) || m.id === round.m);
+    const need = hasPartialInput(round, players);
 
     bodyHost.replaceChildren(h("div", { class: "k-simple" },
       h("div", { class: "k-round-nav" },
         button("◀", tap(() => go(n - 1)), "ghost", { disabled: n <= 1, "aria-label": "이전 라운드" }),
         h("div", {}, h("b", {}, `${n}라운드`), h("span", { class: `k-group ${group}` }, GROUP_LABEL[group])),
         button("▶", tap(() => go(n + 1)), "ghost", { disabled: n >= total, "aria-label": "다음 라운드" })),
-      h("div", { class: "k-map-chips" }, maps.map((m) => button(
-        `${m.name}${group === "BR" && cycle.used.has(m.id) && round.m !== m.id ? " (사용)" : ""}`,
-        tap(() => setCell(`${n}:m`, round.m === m.id ? "" : m.id)), round.m === m.id ? "on" : "ghost", { disabled: !edit }))),
+      // 안내 줄은 항상 자리를 차지한다. 값을 누르는 중에 화면이 밀리지 않게 하려는 것.
+      h("div", { class: `k-map-pick ${need ? "need" : ""}` },
+        h("p", { role: need ? "alert" : null }, need ? "⚠ 맵을 골라야 점수에 들어갑니다" : round.m ? "맵" : "맵을 먼저 고르세요"),
+        h("div", { class: "k-map-chips" }, maps.map((m) => button(
+          `${m.name}${group === "BR" && cycle.used.has(m.id) && round.m !== m.id ? " (사용)" : ""}`,
+          tap(() => setCell(`${n}:m`, round.m === m.id ? "" : m.id)), round.m === m.id ? "on" : "ghost", { disabled: !edit })))),
       cycle.warn.has(n) ? h("div", { class: "k-notice warn" }, "이번 주기에 이미 사용한 맵입니다.") : null,
       players.map((player, i) => {
         if (!player) return null;
