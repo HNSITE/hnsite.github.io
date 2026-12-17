@@ -245,3 +245,125 @@ body[data-feature="kill"] .k-hero.k-idle{flex-direction:column;align-items:cente
 @media screen and (max-width:640px){
   .ch-section-head input.ch-search{width:100%;margin-left:0}
 }
+
+/* ---------- 창 안쪽 배치: 제목 띠, 스크롤되는 본문, 아래 버튼 띠 ---------- */
+.admin-modal .admin-modal-header,.update-news-dialog .update-news-header,.invite-dialog .invite-head{align-items:flex-start;gap:12px;padding:18px 24px 14px;border-bottom:1px solid var(--d-line);background:var(--d-soft)}
+.admin-modal .admin-modal-header .eyebrow,.update-news-header .eyebrow,.invite-head .eyebrow{display:none}
+.admin-modal .admin-modal-header h2,.update-news-header h2,.invite-head h2{margin:0;color:var(--d-text);font-size:20px;letter-spacing:0}
+.admin-modal .admin-modal-header p,.update-news-header p:last-child,.invite-head p:last-child{margin:4px 0 0;color:var(--d-muted);font-size:13px}
+.admin-modal .admin-modal-header .modal-close-button,.update-news-header .modal-close-button,.invite-head .modal-close-button{width:32px;height:32px;min-height:32px;margin:0;border:0;border-radius:9px;background:var(--d-card);color:var(--d-muted);font-size:20px}
+.profile-manage-form,.channel-owner-settings-form,.channel-create-modal-form{padding:20px 24px 0}
+.profile-manage-dialog .channel-modal-actions,.channel-owner-settings-dialog .channel-modal-actions,.channel-create-modal-form .channel-modal-actions{position:sticky;bottom:0;z-index:1;display:flex;justify-content:flex-end;gap:8px;margin:8px -24px 0;padding:14px 24px;border-top:1px solid var(--d-line);background:var(--d-card)}
+.channel-create-modal-dialog{overflow:hidden}
+.channel-create-modal-form{min-height:0;overflow:auto}
+.ui-dialog-card{width:min(440px,100%);padding:0;overflow:hidden;text-align:left}
+.ui-dialog-card .ui-dialog-icon{position:absolute;top:20px;left:22px;width:36px;height:36px;margin:0;border-radius:11px;font-size:18px}
+.ui-dialog-card h2{min-height:36px;margin:0;padding:26px 22px 0 70px;font-size:18px}
+.ui-dialog-card p{padding:8px 22px 20px 70px}
+.ui-dialog-card .ui-dialog-actions{justify-content:flex-end;margin:0;padding:12px 20px;border-top:1px solid var(--d-line);background:var(--d-soft)}
+.ui-dialog-card .ui-dialog-actions button{margin:0}
+
+@media screen and (min-width:721px){
+  /* 새 채널: 왼쪽은 이름과 소유자, 오른쪽은 사용할 기능 */
+  .channel-create-modal-dialog{width:min(760px,100%)}
+  .channel-create-modal-form{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"name feature" "owner feature" "message message" "actions actions";align-content:start;gap:14px 20px}
+  .channel-create-modal-form>label{grid-area:name}
+  .channel-create-modal-form .channel-owner-field{grid-area:owner}
+  .channel-create-modal-form .channel-feature-fieldset{grid-area:feature;align-self:stretch;margin:0}
+  .channel-create-modal-form .channel-feature-options{grid-template-columns:minmax(0,1fr)}
+  .channel-create-modal-form .channel-feature-option{min-height:56px;font-size:15px}
+  .channel-create-modal-form>.message{grid-area:message;margin:0}
+  .channel-create-modal-form .channel-modal-actions{grid-area:actions;margin-top:0}
+
+  /* 내 정보: 왼쪽에 큰 머리글자, 오른쪽에 입력 */
+  .profile-manage-dialog{width:min(640px,100%)}
+  .profile-manage-form{grid-template-columns:120px minmax(0,1fr);gap:14px 22px}
+  .profile-manage-form::before{content:"👤";grid-row:1/3;align-self:start;display:grid;place-items:center;width:120px;height:120px;border-radius:28px;background:var(--d-soft);font-size:52px}
+  .profile-manage-form>label,.profile-manage-form>.message{grid-column:2}
+  .profile-manage-form .channel-modal-actions{grid-column:1/-1}
+
+  /* 채널 설정: 왼쪽에 사진, 오른쪽에 이름과 링크 */
+  .channel-owner-settings-dialog{width:min(780px,100%)}
+  .channel-owner-settings-form{grid-template-columns:240px minmax(0,1fr);grid-template-areas:"photo name" "photo link" "photo message" "actions actions";align-content:start;gap:14px 22px}
+  .channel-owner-settings-form>label:first-of-type{grid-area:name}
+  .channel-owner-settings-form>label:last-of-type{grid-area:link}
+  .channel-owner-settings-form .channel-profile-photo-field{grid-area:photo;align-content:start}
+  .channel-owner-settings-form .channel-profile-photo-editor{flex-direction:column;text-align:center}
+  .channel-owner-settings-form .channel-profile-photo-controls{justify-items:center}
+  .channel-owner-settings-form>.message{grid-area:message}
+  .channel-owner-settings-form .channel-modal-actions{grid-area:actions}
+
+  .channel-share-dialog{width:min(620px,100%)}
+  .channel-share-dialog .channel-share-link-row{margin:24px 24px 10px}
+
+  /* 채널 생성 신청 · 사용자 관리: 넓게, 사람마다 한 줄 */
+  .channel-request-modal-dialog,.channel-member-approval-dialog{width:min(820px,100%);min-height:min(520px,calc(100vh - 44px))}
+  .channel-member-tabs{margin:0;padding:12px 24px 0}
+  .admin-modal .channel-request-list{flex:1;align-content:start;min-height:0;overflow:auto;padding:14px 24px 20px}
+  .admin-modal .channel-request-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px}
+  .admin-modal .channel-request-info{flex:1;min-width:0}
+  .admin-modal .channel-request-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+  .admin-modal .channel-request-list:has(>.empty-state:only-child),.admin-modal .channel-request-list:has(>p:only-child){align-content:center;text-align:center}
+
+  /* 채널 현황: 왼쪽에 숫자와 최근 작업, 오른쪽에 내려받기와 안내 */
+  .admin-dashboard-dialog{width:min(1080px,calc(100% - 28px))}
+  .admin-dashboard-dialog{display:grid;grid-template-columns:minmax(0,1fr) 260px;grid-template-areas:"head head" "stats export" "recent export";align-content:start}
+  .admin-dashboard-dialog .admin-modal-header{grid-area:head}
+  .dashboard-stats{grid-area:stats;grid-template-columns:repeat(5,minmax(0,1fr));padding:20px 24px 14px}
+  .dashboard-stats span{font-size:12px}
+  .dashboard-stats strong{font-size:28px}
+  .dashboard-export-actions{grid-area:export;flex-direction:column;align-content:start;margin:20px 24px 24px 0;padding:16px;border-radius:16px;background:var(--d-soft)}
+  .dashboard-export-actions::before{content:"엑셀로 내려받기";color:var(--d-text);font-size:14px;font-weight:800}
+  .dashboard-export-actions button{width:100%;margin:0}
+  .dashboard-recent-grid{grid-area:recent;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  .dashboard-log-list span,.dashboard-log-list small{font-size:11px}
+  .dashboard-log-list strong{font-size:12px}
+
+  /* 업데이트 소식: 날짜는 왼쪽, 내용은 오른쪽 */
+  .update-news-dialog{width:min(820px,100%)}
+  .update-news-dialog .update-news-item{display:grid;grid-template-columns:130px minmax(0,1fr);column-gap:18px;align-content:start}
+  .update-news-dialog .update-news-item-head{grid-column:1;grid-row:1/span 2;flex-direction:column;align-items:flex-start;justify-content:flex-start;margin:0}
+  .update-news-dialog .update-news-item time{font-size:13px}
+  .update-news-dialog .update-news-item h3,.update-news-dialog .update-news-item ul{grid-column:2}
+
+  /* 빙고방 초대: 왼쪽 QR, 오른쪽 링크 */
+  .invite-dialog{width:min(640px,calc(100% - 28px))}
+  .invite-body{grid-template-columns:220px minmax(0,1fr);align-items:center;justify-items:start;gap:22px}
+  .invite-body .invite-link-row{grid-template-columns:minmax(0,1fr)}
+  .invite-body .invite-link-row::before{content:"휴대폰으로 QR을 찍거나, 아래 링크를 복사해 보내 주세요.";color:var(--d-muted);font-size:14px;line-height:1.6}
+  .invite-body .invite-link-row input{width:100%}
+}
+
+@media screen and (min-width:1024px){
+  /* 빙고방 참가자 관리: 빙고판을 밀지 않고 오른쪽에서 열린다. */
+  .room-participant-inline:not(.hidden){position:fixed;top:0;right:0;bottom:0;z-index:60;width:min(440px,100%);margin:0;padding:20px;overflow:auto;border:0;border-left:1px solid var(--d-line);border-radius:0;background:var(--d-card);box-shadow:-20px 0 50px rgba(20,12,45,.18)}
+  .room-participant-inline .participant-inline-head{position:sticky;top:-20px;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:-20px -20px 14px;padding:16px 20px;border-bottom:1px solid var(--d-line);background:var(--d-card)}
+  .room-participant-inline .participant-inline-head .eyebrow{display:none}
+  .room-participant-inline .participant-inline-actions{display:flex;gap:8px}
+  .room-participant-inline .participant-inline-actions button{margin:0}
+  .room-participant-inline .participant-manager-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+}
+
+/* 업데이트 관리: 왼쪽은 작성, 오른쪽은 등록한 목록 */
+@media screen and (min-width:901px){
+  .update-news-dialog:has(.update-manage-view:not(.hidden)){width:min(1060px,100%)}
+  .update-news-dialog .update-manage-view:not(.hidden){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start;min-height:0}
+  .update-news-dialog .update-manage-list{align-content:start;margin:0}
+  .update-news-dialog .update-manage-item{align-items:stretch;flex-direction:column;gap:8px}
+  .update-news-dialog .update-manage-item-main p{max-width:100%;white-space:normal}
+  .update-news-dialog .update-manage-item-actions{justify-content:flex-end}
+}
+
+/* 끝난 빙고방의 결과 요약은 빙고판을 밀지 않고 옆에 둔다. */
+.room-side .result-summary-panel{margin:0;padding:16px}
+.room-side .result-summary-panel .section-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.room-side .result-summary-panel h2{margin:0;font-size:16px}
+.room-side .result-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+
+/* 채워진 목록에서 버튼 글자가 두 줄로 접히지 않게, 긴 설명은 두 줄까지만 */
+.admin-modal .channel-request-actions button{flex:0 0 auto;white-space:nowrap}
+@media screen and (min-width:901px){
+  .update-news-dialog .update-manage-item-main p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}
+.room-closed-notice{margin-bottom:14px}
+body[data-theme="dark"].bingo-room-page .bingo-cell.line{border-color:#f2b600}

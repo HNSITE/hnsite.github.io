@@ -481,3 +481,440 @@ body[data-feature="kill"] .k-points input[type="number"]{width:84px;flex:0 0 84p
   .k-columns{grid-auto-flow:row;grid-auto-columns:auto}
   .k-view .k-grid .sticky-map{min-width:104px}
 }
+
+/* ================= 안쪽 배치 ================= */
+
+/* 회차 준비 ① 규칙: 회차·맵 / 방식·점수 / 로테이션 세 묶음 */
+.k-rules{display:grid;gap:12px;min-width:0}
+.k-rule-grid{display:grid;gap:14px;align-items:stretch}
+.k-rule-grid>.k-rules{display:contents}
+.k-rule-sec{min-width:0;padding:18px;border:1px solid var(--k-line);border-radius:16px;background:var(--k-card)}
+.k-rule-sec h3{margin:0 0 14px;font-size:16px;font-weight:800}
+.k-rule-sec .k-field{margin-bottom:14px}
+.k-rule-sec .k-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+body[data-feature="kill"] .k-rule-sec .k-form-grid input[type="number"]{max-width:none}
+.k-map-toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.k-toggle-chip{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 10px;border:1px solid var(--k-line);border-radius:10px;font-size:14px;font-weight:700;cursor:pointer}
+.k-toggle-chip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-toggle-chip:has(input:checked){border-color:var(--k-accent);background:var(--k-accent-soft)}
+.k-rounds-preview{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:0 0 12px;padding:0;list-style:none}
+.k-rounds-preview li{display:flex;flex-direction:column;gap:2px;padding:6px 2px;font-size:13px}
+.k-rounds-preview small{font-size:10px;font-weight:600;opacity:.75}
+
+/* ② 참가자: 티어가 세로 칸, 오른쪽에 인원 요약 */
+.k-headcount{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.k-headcount>div{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--k-soft)}
+.k-headcount small{color:var(--k-muted);font-size:12px}
+.k-headcount b{font-size:24px;font-variant-numeric:tabular-nums}
+.k-mix{display:grid;gap:6px;margin:0 0 14px;padding:0;list-style:none}
+.k-mix li{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;align-items:center;gap:8px;font-size:13px}
+.k-mix .k-bar{margin:0;height:8px}
+.k-mix b{text-align:right}
+.k-mix i.k-t0{background:#1f9d67}.k-mix i.k-t1{background:#3478dc}.k-mix i.k-t2{background:#d64696}.k-mix i.k-t3{background:#7d65ce}.k-mix i.k-t4{background:#d98e02}.k-mix i.k-t5{background:#1496a0}.k-mix i.k-tn{background:var(--k-muted)}
+
+/* ④ 확인·시작: 왼쪽 팀 구성, 오른쪽 규칙과 시작 */
+.k-confirm{display:grid;gap:14px;align-items:start}
+.k-lineup{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.k-lineup>li{min-width:0;padding:12px;border:1px solid var(--k-line);border-radius:14px;background:var(--k-card)}
+.k-lineup header{display:flex;align-items:baseline;gap:8px;min-width:0;margin-bottom:8px}
+.k-lineup header i{color:var(--k-muted);font-size:13px;font-style:normal;font-weight:900}
+.k-lineup header b{overflow:hidden;font-size:16px;text-overflow:ellipsis;white-space:nowrap}
+.k-lineup ul{display:grid;gap:4px;margin:0 0 10px;padding:0;list-style:none}
+.k-lineup ul li{display:flex;align-items:center;gap:8px;min-width:0;font-weight:700}
+.k-lineup ul li i{display:grid;flex:none;place-items:center;width:20px;height:20px;border-radius:6px;font-size:12px;font-style:normal}
+.k-lineup ul li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-lineup dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding-top:8px;border-top:1px solid var(--k-line);text-align:center}
+.k-lineup dt{color:var(--k-muted);font-size:11px}
+.k-lineup dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums}
+.k-rulelist{display:grid;gap:8px;margin:0 0 12px}
+.k-rulelist>div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;font-size:13px}
+.k-rulelist dt{color:var(--k-muted)}
+.k-rulelist dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+
+/* ③ 팀 편성 */
+.k-stat{display:flex;flex-direction:column;justify-content:center;min-width:80px;padding:3px 12px;border:1px solid var(--k-line);border-radius:10px;background:var(--k-card)}
+.k-stat small{color:var(--k-muted);font-size:11px}
+.k-stat b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.k-stat.warn{border-color:transparent;background:var(--k-warn-bg);color:var(--k-warn)}
+.k-stat.good{border-color:transparent;background:var(--k-good-bg);color:var(--k-good)}
+.k-team-card header i.dup{display:none}
+.k-team-bar h2{align-self:center}
+
+@media (min-width:1024px){
+  .k-steps{gap:4px;padding:4px;border:1px solid var(--k-line);border-radius:14px;background:var(--k-card)}
+  body[data-feature="kill"] .k-steps button{min-height:40px;margin:0;border:0;background:transparent;box-shadow:none}
+  body[data-feature="kill"] .k-steps li.on button{background:var(--k-accent-soft)}
+  .k-foot.k-setup-foot{position:sticky;bottom:0;z-index:20;margin:16px 0 0;padding:10px 14px;border:1px solid var(--k-line);border-radius:14px;background:var(--k-card);box-shadow:0 -6px 20px rgba(30,20,60,.1)}
+  .k-rule-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+  .k-two.k-people{grid-template-columns:minmax(0,1fr) 300px}
+  .k-people>.panel{margin:0}
+  .k-people>aside{position:sticky;top:16px}
+  .k-people .k-tier-cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;align-items:start;margin-top:10px}
+  .k-people .k-tier-box{margin:0;padding:10px;border:1px solid var(--k-line);border-radius:14px}
+  .k-people .k-tier-box header{gap:4px 8px;margin-bottom:10px}
+  .k-people .k-tier-box header small{order:3;flex:1 1 100%}
+  .k-people .k-tier-box header .k-btn{order:2;margin:0 0 0 auto}
+  .k-people .k-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+  body[data-feature="kill"] .k-people .k-person{min-width:0;min-height:36px;margin:0;border-radius:9px;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}
+
+  .k-confirm{grid-template-columns:minmax(0,1fr) 340px}
+  .k-confirm-side{position:sticky;top:16px;margin:0!important}
+
+  .k-team-bar{align-items:stretch}
+  .k-team-bar h2{margin-right:4px}
+  .k-more{margin:0 0 12px}
+  .k-more>summary{display:none}
+  .k-more .k-toolbar{margin:0}
+  .k-builder{grid-template-columns:minmax(340px,400px) minmax(0,1fr)}
+  .k-pool{top:16px;max-height:calc(100vh - 32px)}
+  .k-tier-rows{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:8px;align-items:start;overflow-x:auto}
+  .k-tier-row{display:flex;flex-direction:column;gap:6px;min-width:0;padding:0;border:0}
+  .k-tier-label{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 6px;padding:6px 4px;border-radius:9px;background:var(--k-soft)}
+  .k-tier-label b{width:max-content}
+  .k-tier-names{grid-template-columns:minmax(0,1fr)}
+  .k-pick{top:16px}
+  /* 팀 한 줄에 선수가 나란히: 번호 · 팀 이름 · 자리 · 점수 */
+  .k-team-grid{grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:6px}
+  .k-team-grid.squad{grid-template-columns:minmax(0,1fr)}
+  .k-team-card{display:grid;grid-template-columns:22px minmax(72px,.7fr) repeat(var(--size),minmax(0,1fr)) 42px;align-items:center;gap:6px;padding:5px 8px}
+  .k-team-card header{display:contents}
+  .k-team-card header i,.k-team-card header i.dup{display:block;grid-column:1;grid-row:1}
+  body[data-feature="kill"] .k-team-card .k-team-title{grid-column:2;grid-row:1}
+  .k-team-card>.k-slot{grid-row:1}
+  .k-team-card header b,body[data-feature="kill"] .k-team-card header .k-btn{grid-column:-2;grid-row:1;justify-self:end;margin:0}
+}
+@media (min-width:1024px) and (max-width:1599px){
+  .k-rule-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .k-rule-sec.rotate{grid-column:1/-1}
+  .k-builder{grid-template-columns:minmax(0,1fr)}
+  .k-pool{position:static;max-height:none}
+}
+
+/* 팀 시트 */
+.k-sheet-players{display:none;margin:8px 0 0;flex-wrap:wrap;gap:6px}
+.k-sheet-players span{display:inline-flex;align-items:baseline;gap:6px;padding:5px 10px;border-radius:9px;background:var(--k-soft);font-size:14px;font-weight:800}
+.k-sheet-players small{color:var(--k-muted);font-size:11px;font-weight:600}
+.k-round-list{display:none}
+.k-squad-result{display:grid;gap:6px;margin-top:auto}
+
+@media (min-width:1024px){
+  .k-view.k-sheet[data-mode="grid"]{display:grid;grid-template-columns:320px minmax(0,1fr) auto;grid-template-rows:auto auto auto 1fr;grid-template-areas:"head stats stats" "notices notices notices" "tools tools danger" "body body body";column-gap:12px;align-items:stretch}
+  .k-view.k-sheet[data-mode="grid"]:has(>.k-side-rank:not(.hidden)){grid-template-columns:320px minmax(0,1fr) 300px;grid-template-areas:"head stats stats" "notices notices notices" "tools tools danger" "body body rank"}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-head{grid-area:head}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-stats{grid-area:stats;flex-direction:row;flex-wrap:nowrap;min-width:0}
+  .k-view.k-sheet[data-mode="grid"] .k-sheet-players{display:flex}
+  .k-view.k-sheet[data-mode="grid"] .k-save{margin-left:0}
+  .k-view.k-sheet[data-mode="grid"] .k-scorebox{flex:0 0 280px;align-content:center}
+  .k-view.k-sheet[data-mode="grid"] .k-facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:8px}
+  .k-view.k-sheet[data-mode="grid"] .k-facts dd{font-size:20px}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-notices{grid-area:notices}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-tools{grid-area:tools;display:flex;flex-wrap:wrap;margin:0 0 8px}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-tools .k-seg{display:inline-flex}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-tools .k-btn{padding:8px 14px;font-size:13px}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-danger{grid-area:danger;justify-content:flex-end;align-items:center;margin:0 0 8px;padding:0;border:0}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-danger .k-btn{flex:none;min-width:104px}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-body{grid-area:body}
+  .k-view.k-sheet[data-mode="grid"]>.k-side-rank{grid-area:rank;align-self:start;margin:0}
+  .k-view.k-sheet[data-mode="grid"] .k-grid-wrap{max-height:calc(100vh - 232px)}
+
+  /* 간편 입력: 왼쪽 라운드 목록, 오른쪽 입력 */
+  .k-simple-wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
+  .k-round-list{display:grid;position:sticky;top:16px;align-content:start;gap:4px;max-height:calc(100vh - 32px);margin:0;padding:8px;overflow:auto;border:1px solid var(--k-line);border-radius:14px;background:var(--k-card);list-style:none}
+  body[data-feature="kill"] .k-round-list button{display:grid;grid-template-columns:22px 22px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:4px 8px;border:1px solid transparent;border-radius:9px;background:transparent;box-shadow:none;color:var(--k-text);font-size:13px;text-align:left}
+  body[data-feature="kill"] .k-round-list button.on{border-color:var(--k-accent);background:var(--k-accent-soft)}
+  body[data-feature="kill"] .k-round-list button.need{background:var(--k-bad-bg);color:var(--k-bad)}
+  .k-round-list i{color:var(--k-muted);font-style:normal;font-weight:800;text-align:right}
+  .k-round-list b{overflow:hidden;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+  .k-round-list em{font-style:normal;font-weight:900;font-variant-numeric:tabular-nums}
+
+  /* 팀 보기: 팀 한 줄씩, 순위·선수·점수를 옆으로 비교 */
+  .k-squads{grid-template-columns:minmax(0,1fr);gap:8px}
+  .k-squad{display:grid;grid-template-columns:250px minmax(0,1fr) 300px 112px;align-items:center;gap:16px;padding:10px 16px}
+  .k-squad header strong{order:-1;width:44px}
+  .k-squad ul{display:flex;flex-wrap:wrap;gap:6px}
+  .k-squad ul li{align-items:baseline;justify-content:flex-start;padding:7px 12px;border-radius:10px;background:var(--k-soft)}
+  .k-squad.me ul li{background:var(--k-card)}
+  .k-squad-result{margin:0}
+  .k-squad>.k-btn{grid-column:4}
+}
+@media (min-width:1024px) and (max-width:1599px){
+  .k-view.k-sheet[data-mode="grid"]{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head head" "stats stats" "notices notices" "tools danger" "body body"}
+  .k-view.k-sheet[data-mode="grid"]:has(>.k-side-rank:not(.hidden)){grid-template-columns:minmax(0,1fr) 280px;grid-template-areas:"head head" "stats stats" "notices notices" "tools danger" "body rank"}
+  .k-view.k-sheet[data-mode="grid"]>.k-sheet-stats{margin-top:8px}
+  .k-squad{grid-template-columns:200px minmax(0,1fr) 220px 100px;gap:10px}
+}
+
+/* 경기 현황 · 경기 운영 · 결과: 왼쪽 본문, 오른쪽 안내와 작업 */
+.k-live{display:grid;gap:16px;align-items:start}
+.k-live-main,.k-live-side{display:grid;gap:14px;align-content:start;min-width:0}
+.k-live .panel,.k-live .k-hero{margin:0!important}
+.k-leaders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.k-leaders li{display:grid;gap:4px;min-width:0;padding:16px;border:1px solid var(--k-line);border-radius:18px;background:var(--k-card)}
+.k-leaders li.p1{border-color:#d9a514;box-shadow:inset 0 3px 0 #d9a514}
+.k-leaders li.me{background:var(--k-accent-soft)}
+.k-leaders span{display:flex;align-items:center;gap:8px;color:var(--k-muted);font-size:13px;font-weight:800}
+.k-leaders em{padding:1px 8px;border-radius:999px;background:var(--k-solid);color:#fff;font-size:11px;font-style:normal}
+.k-leaders b{overflow:hidden;font-size:19px;text-overflow:ellipsis;white-space:nowrap}
+.k-leaders small{overflow:hidden;color:var(--k-muted);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.k-leaders p{margin:4px 0 0;color:var(--k-muted);font-size:13px}
+.k-leaders p strong{color:var(--k-text);font-size:30px;font-variant-numeric:tabular-nums}
+.k-leaders .k-bar{display:block;height:7px;margin:0}
+body[data-feature="kill"] .k-hero.k-live-mine{display:grid;justify-content:stretch;gap:10px;padding:18px}
+.k-live-mine .k-chip.live{justify-self:start;margin:0}
+.k-live-mine h2{margin:0;font-size:22px}
+.k-live-mine .k-hero-team{min-width:0}
+.k-live-links{display:grid;gap:6px}
+body[data-feature="kill"] .k-live-mine .k-btn,body[data-feature="kill"] .k-live-links .k-btn{margin:0}
+.k-live-side .k-item{grid-template-columns:minmax(0,1fr);gap:2px}
+.k-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
+.k-tiles>div{display:grid;align-content:start;gap:2px;min-width:0;padding:14px 16px;border:1px solid var(--k-line);border-radius:16px;background:var(--k-card)}
+.k-tiles dt{color:var(--k-muted);font-size:12px}
+.k-tiles dd{display:grid;margin:0;font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.k-tiles dd small{overflow:hidden;color:var(--k-muted);font-size:12px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+.k-actions{display:grid;gap:6px}
+.k-actions h3{margin:0 0 4px}
+body[data-feature="kill"] .k-action{display:grid;gap:1px;width:100%;min-height:0;margin:0;padding:10px 12px;border:1px solid var(--k-line);border-radius:12px;background:var(--k-card);box-shadow:none;color:var(--k-text);text-align:left}
+body[data-feature="kill"] .k-action:hover{border-color:var(--k-accent);background:var(--k-accent-soft)}
+.k-action b{font-size:14px}
+.k-action small{color:var(--k-muted);font-size:12px;font-weight:500}
+body[data-feature="kill"] .k-actions .k-btn,body[data-feature="kill"] .k-finish .k-btn{margin:0}
+.k-finish{display:grid;gap:8px}
+.k-finish h3{margin:0}
+.k-awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:14px}
+.k-awards>div{display:grid;gap:2px;padding:12px 14px;border-radius:14px;background:var(--k-soft);text-align:center}
+.k-awards small{color:var(--k-muted);font-size:12px}
+.k-awards b{font-size:18px}
+.k-awards span{color:var(--k-accent);font-weight:900}
+.k-rulelist:last-child{margin-bottom:0}
+
+@media (min-width:1024px){
+  .k-live{grid-template-columns:minmax(0,1fr) 320px}
+  .k-live-side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+}
+@media (max-width:1023px){
+  /* 좁은 화면에서는 옆 칸을 풀어, 먼저 필요한 것부터 위에 놓는다. */
+  .k-playing .k-live-side,.k-ops .k-live-side,.k-result .k-live-side{display:contents}
+  .k-playing .k-live-side>*{order:1}
+  .k-playing .k-live-side>.k-live-mine{order:-1}
+  .k-ops .k-live-side>*{order:-1}
+  .k-ops .k-live-side>.k-finish{order:1}
+  .k-ops .k-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .k-ops .k-actions h3{grid-column:1/-1}
+  .k-result .k-live-side>.panel:first-child{order:-1}
+  .k-result .k-live-side>.k-actions{order:1}
+}
+@media (max-width:600px){
+  .k-leaders{display:none}
+  .k-tiles{grid-template-columns:minmax(0,1fr)}
+}
+
+/* 명단·티어: 칸은 화면 높이만큼, 오른쪽에 요약과 한 번에 등록 */
+.k-bulk{display:grid;gap:8px}
+.k-bulk h3{margin:0}
+.k-bulk .k-field{margin:0}
+body[data-feature="kill"] .k-bulk .k-btn{margin:0}
+.k-column.c0{border-top:4px solid #1f9d67}.k-column.c1{border-top:4px solid #3478dc}.k-column.c2{border-top:4px solid #d64696}.k-column.c3{border-top:4px solid #7d65ce}.k-column.c4{border-top:4px solid #d98e02}.k-column.c5{border-top:4px solid #1496a0}.k-column.cn{border-top:4px solid var(--k-line)}
+
+/* 설정 */
+.k-settings-page{display:grid;gap:14px}
+.k-settings-page .panel{margin:0!important}
+.k-section-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.k-section-head h3{margin:0 0 2px}
+.k-section-head p{margin:0;font-size:13px}
+body[data-feature="kill"] .k-section-head .k-btn{margin:0}
+
+/* 기록·전적 */
+.k-tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.k-view.k-record .k-tiles{margin:0 0 16px}
+.k-view.k-record .k-tiles>div{background:var(--k-soft);border-color:transparent}
+.k-past span i{display:block;color:var(--k-muted);font-size:12px;font-style:normal;font-weight:500}
+body[data-feature="kill"] .k-tiles dd .k-link{justify-self:start;margin:0;padding:0;font-size:inherit;text-align:left}
+
+@media (min-width:1024px){
+  .k-roster-view .k-columns{grid-auto-columns:minmax(150px,1fr);align-items:stretch}
+  .k-roster-view .k-column{height:calc(100vh - 190px);min-height:420px}
+  .k-roster-view .k-names{flex:1;align-content:start;min-height:0;overflow:auto}
+  .k-rules:has(>.k-rule-sec){grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .k-settings-page .k-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .k-records{grid-template-columns:minmax(0,1fr);gap:8px}
+  body[data-feature="kill"] .k-past{display:grid;grid-template-columns:190px minmax(140px,1fr) minmax(200px,1.6fr) minmax(160px,auto);align-items:center;gap:16px;padding:12px 18px}
+  .k-past small{text-align:right}
+}
+@media (max-width:1023px){
+  .k-tiles.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* 창: 제목 줄(닫기 ✕), 스크롤되는 본문, 버튼 줄 */
+.k-modal-card{padding:0;overflow:hidden;border:1px solid var(--k-line)}
+.k-modal-card.wide{width:min(720px,100%)}
+.k-modal-card.xwide{width:min(1040px,100%)}
+.k-modal-card>header{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px;border-bottom:1px solid var(--k-line)}
+.k-modal-card>header>div{flex:1;min-width:0}
+.k-modal-card h2{margin:0;font-size:19px}
+.k-modal-card>header p{margin:4px 0 0;color:var(--k-muted);font-size:13px;line-height:1.5}
+body[data-feature="kill"] .k-modal-x{flex:0 0 auto;width:32px;min-height:32px;margin:0;padding:0;border:0;border-radius:9px;background:var(--k-soft);box-shadow:none;color:var(--k-muted);font-size:14px}
+body[data-feature="kill"] .k-modal-x:hover{background:var(--k-accent-soft);color:var(--k-text)}
+.k-modal-body{flex:1;min-height:0;align-content:start;gap:12px;padding:16px 20px}
+.k-modal-body>*{min-width:0}
+.k-modal-body h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px}
+.k-modal-body textarea{width:100%;box-sizing:border-box;resize:vertical}
+.k-modal-body .k-field{margin:0}
+.k-modal-actions{margin:0;padding:12px 20px;border-top:1px solid var(--k-line);background:var(--k-soft)}
+body[data-feature="kill"] .k-modal-actions .k-btn{margin:0;min-width:88px}
+
+.k-two-pane{display:grid;gap:14px;align-items:start}
+.k-two-pane>*{min-width:0}
+.k-tag{padding:4px 10px;border:1px solid var(--k-line);border-radius:999px;background:var(--k-card);font-size:13px;font-weight:700}
+.k-bulk-result{display:grid;gap:10px;align-content:start}
+.k-found{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--k-soft)}
+.k-found h4{margin:0}
+.k-found.ok{background:var(--k-good-bg)}
+.k-found.new{background:var(--k-warn-bg)}
+.k-headcount.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.k-modal .k-lineup{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.k-swap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:10px}
+.k-swap>span{padding-bottom:9px;color:var(--k-muted);font-size:20px}
+.k-swap select{width:100%}
+.k-swap-after{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;color:var(--k-muted);font-size:13px}
+.k-swap-after>div{display:grid;gap:2px;padding:12px 14px;border-radius:14px;background:var(--k-soft)}
+.k-swap-after b{color:var(--k-text);font-size:16px}
+.k-swap-after span{color:var(--k-text)}
+.k-swap-after em{color:var(--k-accent);font-style:normal;font-weight:800}
+.k-deal{display:grid;grid-template-columns:110px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--k-line);border-radius:14px}
+.k-deal>b{font-size:16px;font-variant-numeric:tabular-nums}
+.k-deal>div{display:grid;gap:2px;min-width:0}
+.k-deal small{color:var(--k-muted)}
+.k-deal.off{opacity:.55}
+.k-map-pick{display:grid;gap:4px}
+.k-map-pick h4{margin:0}
+.k-modal .k-slot{display:flex;align-items:center;gap:10px;min-height:46px;margin:0 0 6px;padding:8px 12px;border:1px solid var(--k-line);border-radius:12px}
+.k-modal .k-slot i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--k-accent-soft);font-size:12px;font-style:normal;font-weight:800}
+.k-modal .k-slot b{flex:1}
+.k-modal .k-slot small{color:var(--k-muted)}
+.k-modal .k-slot span{display:flex;gap:6px;margin-left:auto}
+body[data-feature="kill"] .k-modal .k-slot span input{width:76px}
+.k-modal .k-slot.empty{border-style:dashed;color:var(--k-muted);font-size:13px}
+.k-podium-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k-podium-row>div{display:grid;gap:2px;padding:12px;border:1px solid var(--k-line);border-radius:14px;text-align:center}
+.k-podium-row .p1{border-color:#d9a514;background:var(--k-accent-soft)}
+.k-podium-row small{color:var(--k-muted);font-weight:800}
+.k-podium-row b{font-size:17px}
+.k-danger-zone{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;background:var(--k-soft)}
+.k-danger-zone p{margin:0;color:var(--k-muted);font-size:13px}
+body[data-feature="kill"] .k-danger-zone .k-btn{margin:0}
+.k-tier-edit{display:grid;grid-template-columns:minmax(90px,1fr) 96px 96px auto;align-items:center;gap:8px;margin-bottom:6px}
+.k-tier-edit.head{color:var(--k-muted);font-size:12px;font-weight:800}
+.k-tier-edit>span:last-child{display:flex;justify-content:flex-end;gap:4px}
+.k-tier-edit.head>span:last-child{justify-content:center}
+body[data-feature="kill"] .k-tier-edit input{width:100%;min-width:0;margin:0}
+body[data-feature="kill"] .k-tier-edit .k-btn{margin:0}
+.k-tiles.compact>div{padding:10px 12px;background:var(--k-soft);border-color:transparent}
+.k-tiles.compact dd{font-size:19px}
+.k-logs td.when{white-space:nowrap;color:var(--k-muted)}
+.k-logs td.what{text-align:left;word-break:break-word}
+.k-apply h3{margin:0 0 6px}
+.k-apply .k-preview-box{margin:0}
+.k-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body[data-feature="kill"] .k-kind{margin:0;min-height:46px;border:2px solid var(--k-line);border-radius:12px;background:var(--k-card);box-shadow:none;color:var(--k-muted);font-size:15px;font-weight:900}
+body[data-feature="kill"] .k-kind.bonus[aria-pressed="true"]{border-color:var(--k-good);background:var(--k-good-bg);color:var(--k-good)}
+body[data-feature="kill"] .k-kind.penalty[aria-pressed="true"]{border-color:var(--k-bad);background:var(--k-bad-bg);color:var(--k-bad)}
+.k-amount{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.k-amount>.k-field{flex:1;min-width:120px}
+.k-amount>div{display:flex;gap:6px}
+body[data-feature="kill"] .k-amount .k-btn{margin:0}
+.k-adj{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.k-adj li{display:flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid var(--k-line);border-radius:12px}
+.k-adj li>b{min-width:44px;font-size:17px}
+.k-adj li>b.bonus{color:var(--k-good)}
+.k-adj li>b.penalty{color:var(--k-bad)}
+.k-adj li>div{display:grid;flex:1;min-width:0}
+.k-adj small{color:var(--k-muted)}
+.k-adj li.off{opacity:.5}
+body[data-feature="kill"] .k-adj .k-btn{margin:0}
+
+@media (min-width:720px){
+  .k-two-pane{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  .k-two-pane.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .k-modal .k-rules:has(>.k-rule-sec){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:719px){
+  .k-swap,.k-swap-after,.k-headcount.three,.k-deal{grid-template-columns:minmax(0,1fr)}
+  .k-swap>span{display:none}
+  .k-tier-edit{grid-template-columns:minmax(0,1fr) 64px 64px}
+  .k-tier-edit>span:last-child{grid-column:1/-1}
+  .k-tier-edit.head>span:last-child{display:none}
+}
+
+/* 회차 준비 한 화면: 위 규칙 요약 / 왼쪽 채널 사용자 / 오른쪽 팀 / 아래 시작 */
+body[data-feature="kill"] .panel.k-setup-head{margin-bottom:12px;padding:12px 14px}
+.k-setup-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+body[data-feature="kill"] .k-setup-line input.k-setup-title{flex:0 1 220px;width:auto;margin:0;font-size:17px;font-weight:800}
+.k-rule-chips{display:flex;flex:1 1 320px;flex-wrap:wrap;gap:6px}
+.k-rule-chips span{padding:5px 10px;border-radius:999px;background:var(--k-soft);font-size:13px;font-weight:700;white-space:nowrap}
+body[data-feature="kill"] .k-setup-line .k-btn{margin:0 0 0 auto}
+.k-setup-head .k-rule-grid{margin-top:12px}
+.k-pool-head small{color:var(--k-muted);font-size:12px}
+body[data-feature="kill"] .k-pool input.k-find{width:100%;min-height:42px;margin:0 0 8px;font-size:15px}
+.k-pool-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+body[data-feature="kill"] .k-pool-actions .k-btn{flex:1;margin:0;white-space:nowrap}
+.k-link-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.k-blocked small{display:block;margin:2px 0 6px}
+body[data-feature="kill"] .k-chipname.off{border:1px solid var(--k-line);background:var(--k-card);color:var(--k-text);font-weight:600}
+body[data-feature="kill"] .k-chipname.on{border:2px solid var(--k-accent);background:var(--k-accent-soft);color:var(--k-text);font-weight:800}
+body[data-feature="kill"] .k-chipname.on small{color:var(--k-accent)}
+.k-board{min-width:0}
+.k-board-head{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-bottom:8px}
+body[data-feature="kill"] .k-board-head .k-btn{min-height:44px;margin:0;font-size:15px}
+.k-board-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+body[data-feature="kill"] .k-board-tools .k-btn{margin:0}
+.k-tray{margin-bottom:8px;padding:8px 10px;border:1px dashed var(--k-accent);border-radius:12px;background:var(--k-card)}
+.k-tray>b{display:block;margin-bottom:6px;font-size:13px}
+.k-tray>div{display:flex;flex-wrap:wrap;gap:4px}
+body[data-feature="kill"] .k-waiting{display:flex;align-items:center;gap:6px;height:32px;margin:0;padding:0 10px 0 6px;border:1px solid var(--k-line);border-radius:8px;background:var(--k-card);color:var(--k-text);font-size:13px;font-weight:800}
+.k-waiting i{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;font-size:12px;font-style:normal}
+body[data-feature="kill"] .k-waiting.picked{border-color:var(--k-solid);background:var(--k-solid);color:#fff}
+body[data-feature="kill"] .panel.k-untiered{margin-bottom:8px;padding:10px 12px}
+.k-untiered h4{margin:0 0 8px;font-size:14px}
+.k-untiered h4 small{margin-left:8px;color:var(--k-muted);font-weight:500}
+.k-untiered-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:6px;max-height:190px;overflow:auto}
+.k-untiered-list>div{display:grid;grid-template-columns:minmax(0,1fr) 120px 76px 76px;align-items:center;gap:6px}
+.k-untiered-list b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-feature="kill"] .k-untiered-list input,body[data-feature="kill"] .k-untiered-list select{width:100%;min-height:36px;margin:0;padding:4px 8px}
+body[data-feature="kill"] .k-slot.target{border:2px solid var(--k-accent);background:var(--k-accent-soft);color:var(--k-text)}
+body[data-feature="kill"] .k-team-card header .k-btn.k-tie{opacity:.35}
+body[data-feature="kill"] .k-team-card header .k-btn.k-tie.on{border-color:var(--k-accent);background:var(--k-accent-soft);opacity:1}
+.k-foot-error{color:var(--k-bad);font-weight:700}
+.k-link-list{display:grid;gap:10px}
+.k-link-list small{display:block;color:var(--k-muted)}
+@media (min-width:1024px){
+  .k-team-card{grid-template-columns:22px minmax(72px,.7fr) repeat(var(--size),minmax(0,1fr)) 30px 42px}
+  body[data-feature="kill"] .k-team-card header .k-btn.k-tie{grid-column:-3;padding:0}
+  .k-pool .k-tier-names{grid-template-columns:minmax(0,1fr)}
+  .k-untiered-list{grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}
+}
+@media (max-width:600px){
+  .k-untiered-list{grid-template-columns:minmax(0,1fr)}
+  .k-untiered-list>div{grid-template-columns:minmax(0,1fr) 104px 58px 58px}
+}
+@media (min-width:1024px){
+  .k-view.k-setup .k-tier-rows{grid-auto-columns:minmax(0,1fr);gap:6px;overflow-x:visible}
+  .k-view.k-setup .k-team-grid{grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))}
+  .k-view.k-setup .k-team-grid.squad{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:1360px){
+  .k-view.k-setup .k-builder{grid-template-columns:420px minmax(0,1fr)}
+}
+/* 가운데 칸이 좁으면 팀 카드를 세로로 쌓는다. */
+@media (min-width:1024px) and (max-width:1599px){
+  .k-view.k-setup .k-team-grid,.k-view.k-setup .k-team-grid.squad{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .k-view.k-setup .k-team-card{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:6px}
+  .k-view.k-setup .k-team-card header{display:flex}
+}
+.k-name.nolink{border:1px dashed var(--k-line);opacity:.75}
+.k-name.nolink small{color:var(--k-bad);font-size:11px;font-weight:700}
+.k-roster-view .k-link-notice .k-btn{width:100%}
+.k-roster-view .k-link-notice{margin-bottom:10px}
+@media (min-width:600px) and (max-width:1023px){
+  .k-view.k-setup .k-team-grid,.k-view.k-setup .k-team-grid.squad{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+}
