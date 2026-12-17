@@ -31,6 +31,7 @@ const loaded = new Set();
 const teamCache = {};
 const teamStops = {};
 let stoppers = [];
+let memberStop = null;
 let view = null;
 let viewKey = "";
 let queued = false;
@@ -41,6 +42,11 @@ const app = {
   settingsRaw: null, settings: store.withDefaults(null), roster: {}, state: { activeMatchId: null }, publicDoc: { enabled: false }, matches: [],
   get ready() { return ["settings", "roster", "state", "matches"].every((key) => loaded.has(key)); },
   match: (mid) => app.matches.find((m) => m.id === mid) || null,
+  members: null,
+  // 채널 사용자 목록은 관리자 화면에서 처음 필요할 때만 읽는다.
+  watchMembers() {
+    if (!memberStop && app.isManager) memberStop = store.watchMembers((list) => { app.members = list; changed(); });
+  },
   teams(mid) {
     if (mid && !teamStops[mid]) {
       teamStops[mid] = store.watchTeams(mid, (list) => { teamCache[mid] = list; changed(); });
@@ -118,9 +124,9 @@ const PAGE_HEADS = {
   home: ["경기 현황", "진행 중인 회차와 실시간 순위를 봅니다."],
   record: ["기록·전적", "지난 회차 결과와 개인 전적을 모았습니다."],
   operate: ["경기 운영", "진행 중인 경기의 규칙, 참가 팀, 마감을 관리합니다."],
-  roster: ["명단·티어", "참가자 닉네임과 티어를 정합니다."],
+  roster: ["명단·티어", "채널 사용자의 티어를 정합니다. 승인된 사용자만 경기에 참가할 수 있습니다."],
   settings: ["설정", "새 회차에 적용되는 기본 규칙과 맵, 방송 화면입니다."],
-  setup: ["회차 준비", "규칙, 참가자, 팀 편성, 확인 순서로 진행합니다."]
+  setup: ["회차 준비", "오늘 참가할 사람을 고르고, 팀을 짜고, 바로 시작합니다."]
 };
 
 function route() {
@@ -176,6 +182,7 @@ function stopAll() {
   view = null;
   viewKey = "";
   stoppers.forEach((stop) => stop());
+  memberStop?.();
   Object.values(teamStops).forEach((stop) => stop());
 }
 

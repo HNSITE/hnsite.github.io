@@ -58,7 +58,7 @@ export async function run(action, success) {
   }
 }
 
-export function modal({ title, body, actions = [], wide = false }) {
+export function modal({ title, sub, body, actions = [], wide = false, size = wide ? "wide" : "" }) {
   const close = () => {
     layer.remove();
     document.removeEventListener("keydown", onKey);
@@ -72,8 +72,11 @@ export function modal({ title, body, actions = [], wide = false }) {
     }, action.kind || "primary")));
   const layer = h("div", { class: "k-modal" },
     h("div", { class: "k-modal-back", onclick: close }),
-    h("section", { class: `k-modal-card ${wide ? "wide" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": title },
-      h("h2", {}, title), h("div", { class: "k-modal-body" }, body), footer));
+    h("section", { class: `k-modal-card ${size}`, role: "dialog", "aria-modal": "true", "aria-label": title },
+      h("header", {},
+        h("div", {}, h("h2", {}, title), sub ? h("p", {}, sub) : null),
+        h("button", { type: "button", class: "k-modal-x", "aria-label": "닫기", onclick: close }, "✕")),
+      h("div", { class: "k-modal-body" }, body), footer));
   document.body.append(layer);
   document.addEventListener("keydown", onKey);
   // 뒤로 가기 등으로 화면이 바뀌면 창도 닫는다.
@@ -90,7 +93,8 @@ export function askText(title, message, { required = true, value = "", confirm =
     const finish = (result) => { if (!done) { done = true; resolve(result); } };
     const close = modal({
       title,
-      body: [h("p", { class: "muted" }, message), input],
+      sub: message,
+      body: input,
       actions: [{ label: confirm, run: () => {
         if (required && !input.value.trim()) { toast("내용을 입력해 주세요.", "error"); return false; }
         finish(input.value.trim());

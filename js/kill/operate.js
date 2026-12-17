@@ -2,10 +2,11 @@
 
 import * as store from "./store.js";
 import {
-  TEAM_SIZE, autoTeamName, hasPartialInput, botExceedsKills, newId, normalizeName, num, parseCount, rankTeams, teamBase
+  GROUP_LABEL, TEAM_SIZE, autoTeamName, hasPartialInput, botExceedsKills, newId, normalizeName, num, parseCount, rankTeams, teamBase
 } from "./calc.js";
-import { rulesForm, rulesSummary } from "./forms.js";
+import { ruleList, rulesForm } from "./forms.js";
 import { createNewMatch } from "./home.js";
+import { channelPlayers, ensureEntries, pendingUids } from "./players.js";
 import { askText, button, dateText, field, h, liveView, modal, rankTable, run, showConfirm, toast } from "./ui.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -14,11 +15,21 @@ export async function showLogs() {
   const logs = await run(() => store.listLogs());
   if (!logs) return;
   const list = logs === true ? [] : logs.slice(0, 200);
+  const rows = h("tbody", {});
+  // 많이 쌓여도 찾을 수 있게 사람·작업·내용으로 걸러 본다.
+  const draw = (query = "") => {
+    const q = normalizeName(query);
+    rows.replaceChildren(...list.filter((item) => !q || [item.actorName, item.action, item.detail].some((x) => normalizeName(x || "").includes(q)))
+      .map((item) => h("tr", {}, h("td", { class: "when" }, dateText(item.at)), h("td", {}, item.actorName), h("td", {}, h("span", { class: "k-chip" }, item.action)), h("td", { class: "what" }, item.detail))));
+  };
+  draw();
   modal({
-    title: "활동 기록", wide: true,
+    title: "활동 기록", size: "xwide",
+    sub: list.length ? `최근 ${list.length}건` : null,
     body: list.length
-      ? h("div", { class: "k-scroll" }, h("table", { class: "k-table" }, h("tbody", {}, list.map((item) =>
-        h("tr", {}, h("td", {}, dateText(item.at)), h("td", {}, item.actorName), h("td", {}, item.action), h("td", {}, item.detail))))))
+      ? [h("input", { type: "search", placeholder: "이름·작업·내용 검색", "aria-label": "활동 기록 검색", oninput: (e) => draw(e.target.value) }),
+        h("div", { class: "k-scroll" }, h("table", { class: "k-table k-logs" },
+          h("thead", {}, h("tr", {}, ["시각", "누가", "작업", "내용"].map((x) => h("th", {}, x)))), rows))]
       : h("p", { class: "k-empty" }, "기록이 없습니다.")
   });
 }
@@ -45,10 +56,11 @@ export function operateView(app, root) {
     };
     const form = rulesForm(rules, update, { locked: true });
     update();
-    const reason = h("input", { maxlength: "100", placeholder: "변경 사유 (필수)" });
+    const reason = h("input", { maxlength: "100", placeholder: "예: 치킨 점수 조정" });
     modal({
-      title: "진행 중 규칙 변경", wide: true,
-      body: [h("p", { class: "muted" }, "모든 팀의 기존 기록에 바로 적용됩니다."), form, h("h3", {}, "적용하면"), preview, reason],
+      title: "진행 중 규칙 변경", size: "xwide",
+      sub: "모든 팀의 기존 기록에 바로 적용됩니다. 아래 ‘적용하면’에서 순위 변화를 먼저 확인하세요.",
+      body: [form, h("section", { class: "k-apply" }, h("h3", {}, "적용하면"), preview), field("변경 사유 (필수)", reason)],
       actions: [{ label: "규칙 적용", run: async () => {
         if (!reason.value.trim()) { toast("변경 사유를 입력해 주세요.", "error"); return false; }
         if (app.teams(match.id).some((team) => teamBase(team.players, rules).base <= 0)) { toast("기준 점수가 0이 되는 팀이 있어 적용할 수 없습니다.", "error"); return false; }
@@ -63,8 +75,12 @@ export function operateView(app, root) {
     const all = [...match.maps, ...app.settings.maps.filter((m) => !chosen.has(m.id) && m.active !== false)];
     const boxes = all.map((m) => ({ map: m, box: h("input", { type: "checkbox", checked: chosen.has(m.id) }) }));
     modal({
-      title: "이번 회차 맵 목록",
-      body: boxes.map(({ map, box }) => h("label", { class: "k-check" }, box, h("span", {}, map.name))),
+      title: "이번 회차 맵 목록", wide: true,
+      sub: "켜 둔 맵만 팀 시트에서 고를 수 있습니다. 이미 저장한 기록은 그대로입니다.",
+      body: Object.entries(GROUP_LABEL).map(([group, label]) => h("section", { class: "k-map-pick" },
+        h("h4", {}, h("span", { class: `k-group ${group}` }, label)),
+        h("div", { class: "k-map-toggles" }, boxes.filter(({ map }) => map.group === group)
+          .map(({ map, box }) => h("label", { class: "k-toggle-chip" }, box, h("span", {}, map.name)))))),
       actions: [{ label: "저장", run: async () => {
         // 뺀 맵은 목록에 남기고 선택만 막아, 이미 저장된 기록의 이름이 유지되게 한다.
         const maps = boxes.filter(({ map, box }) => box.checked || chosen.has(map.id)).map(({ map, box }) => ({ ...map, active: box.checked }));
@@ -77,51 +93,64 @@ export function operateView(app, root) {
   }
 
   function addTeam() {
+    if (!app.members) return toast("채널 사용자를 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.", "error");
     const match = current();
     const size = TEAM_SIZE[match.rules.mode];
     const teams = app.teams(match.id);
     const taken = new Set(teams.flatMap((t) => t.players.filter(Boolean).map((p) => p.pid)));
     const tiers = app.settings.tiers;
+    // 참가할 수 있는 사람은 채널의 승인된 사용자뿐이다. 명단에 아직 없는 사람은 추가할 때 올린다.
+    const pending = pendingUids(app);
+    const free = channelPlayers(app).filter((p) => p.active && !taken.has(p.pid) && (p.pid || !pending.has(p.uid)));
     const chosen = [];
     const manual = {};
     const list = h("div", { class: "k-chips" });
     const picked = h("div", {});
     const name = h("input", { maxlength: "30", placeholder: "비우면 첫 선수 이름 + 팀" });
-    const tierOf = (pid) => tiers.find((t) => t.id === app.roster[pid]?.tier);
+    const person = (key) => free.find((p) => p.key === key);
+    const tierOf = (key) => tiers.find((t) => t.id === person(key)?.tier);
     const draw = () => {
-      list.replaceChildren(...Object.entries(app.roster)
-        .filter(([pid, p]) => p.active !== false && !taken.has(pid))
-        .sort((a, b) => a[1].name.localeCompare(b[1].name, "ko"))
-        .map(([pid, p]) => h("button", { type: "button", class: `k-person ${chosen.includes(pid) ? "on" : ""}`, onclick: () => {
-          const at = chosen.indexOf(pid);
-          if (at >= 0) chosen.splice(at, 1);
-          else if (chosen.length < size) chosen.push(pid);
-          else return toast(`한 팀은 ${size}명까지입니다.`, "error");
-          draw();
-        } }, chosen.includes(pid) ? "✓ " : "", p.name, h("small", {}, ` ${tierOf(pid)?.name || "미배정"}`))));
-      picked.replaceChildren(...chosen.map((pid, i) => h("div", { class: "k-row" },
-        h("span", { class: "k-grow" }, `${i + 1}번 ${app.roster[pid].name}`),
-        tierOf(pid) ? h("small", {}, `목표 ${tierOf(pid).goal} · 사망 −${tierOf(pid).death}`)
-          : ["goal", "death"].map((key) => h("input", { type: "number", min: "0", placeholder: key === "goal" ? "목표" : "사망", value: manual[pid]?.[key] ?? "",
-            onchange: (e) => { manual[pid] = { ...manual[pid], [key]: parseCount(e.target.value) }; } })))));
+      list.replaceChildren(...free.map((p) => h("button", { type: "button", class: `k-person ${chosen.includes(p.key) ? "on" : ""}`, onclick: () => {
+        const at = chosen.indexOf(p.key);
+        if (at >= 0) chosen.splice(at, 1);
+        else if (chosen.length < size) chosen.push(p.key);
+        else return toast(`한 팀은 ${size}명까지입니다.`, "error");
+        draw();
+      } }, chosen.includes(p.key) ? "✓ " : "", p.name, h("small", {}, ` ${tierOf(p.key)?.name || "미배정"}`))));
+      // 고른 자리를 팀 인원만큼 미리 보여 준다.
+      picked.replaceChildren(...Array.from({ length: size }, (_, i) => {
+        const id = chosen[i];
+        if (!id) return h("p", { class: "k-slot empty" }, h("i", {}, i + 1), "왼쪽에서 선수를 고르세요");
+        return h("div", { class: "k-slot" }, h("i", {}, i + 1), h("b", {}, person(id).name),
+          tierOf(id) ? h("small", {}, `목표 ${tierOf(id).goal} · 사망 −${tierOf(id).death}`)
+            : h("span", {}, ["goal", "death"].map((key) => h("input", { type: "number", min: "0", placeholder: key === "goal" ? "목표" : "사망", "aria-label": key === "goal" ? "목표 점수" : "사망 감점", value: manual[id]?.[key] ?? "",
+              onchange: (e) => { manual[id] = { ...manual[id], [key]: parseCount(e.target.value) }; } }))));
+      }));
     };
     draw();
     modal({
-      title: "중간 참여 팀 추가", wide: true,
-      body: [h("p", { class: "muted" }, "기존 팀은 바꿀 수 없습니다. 새 팀은 1라운드부터 시작합니다."), list, picked, field("팀 이름", name)],
+      title: "중간 참여 팀 추가", size: "xwide",
+      sub: "기존 팀은 바꿀 수 없습니다. 새 팀은 1라운드부터 시작합니다.",
+      body: h("div", { class: "k-two-pane" },
+        h("section", {}, h("h4", {}, "아직 팀이 없는 사람"), free.length ? list : h("p", { class: "k-empty" }, "남은 채널 사용자가 없습니다."),
+          pending.size ? h("p", { class: "muted" }, `계정 연결이 필요한 ${pending.size}명은 명단·티어에서 먼저 연결해 주세요.`) : null),
+        h("section", {}, h("h4", {}, "새 팀"), picked, field("팀 이름", name))),
       actions: [{ label: "팀 추가", run: async () => {
         if (!chosen.length) { toast("선수를 골라 주세요.", "error"); return false; }
         const players = Array.from({ length: size }, (_, i) => {
-          const pid = chosen[i];
-          if (!pid) return null;
-          const tier = tierOf(pid);
-          return { pid, name: app.roster[pid].name, tier: tier?.id || null, tierName: tier?.name || "미배정",
-            goal: tier ? num(tier.goal) : manual[pid]?.goal ?? null, death: tier ? num(tier.death) : manual[pid]?.death ?? null };
+          const id = chosen[i];
+          if (!id) return null;
+          const tier = tierOf(id);
+          return { pid: person(id).pid, name: person(id).name, tier: tier?.id || null, tierName: tier?.name || "미배정",
+            goal: tier ? num(tier.goal) : manual[id]?.goal ?? null, death: tier ? num(tier.death) : manual[id]?.death ?? null };
         });
         if (players.some((p) => p && (!Number.isFinite(p.goal) || !Number.isFinite(p.death)))) { toast("미배정 인원의 목표·사망 점수를 입력해 주세요.", "error"); return false; }
         if (teamBase(players, match.rules).base <= 0) { toast("팀 기준 점수가 0점이라 추가할 수 없습니다.", "error"); return false; }
         const title = name.value.trim() || autoTeamName(players);
         if (teams.some((t) => normalizeName(t.name) === normalizeName(title))) { toast("같은 팀 이름이 있습니다.", "error"); return false; }
+        const pids = await ensureEntries(app, chosen.map(person));
+        if (!pids) return false;
+        pids.forEach((pid, i) => { players[i].pid = pid; });
         const order = Math.max(-1, ...teams.map((t) => t.order)) + 1;
         return Boolean(await run(() => store.addLateTeam(match.id, { id: newId("t"), name: title, players }, order, app.roster), "팀을 추가했습니다."));
       } }]
@@ -142,12 +171,15 @@ export function operateView(app, root) {
     const ranked = rankTeams(counted, match.rules);
     const reason = h("input", { maxlength: "100", placeholder: warnings.length ? "경고가 있어 사유가 필요합니다" : "메모 (선택)" });
     modal({
-      title: "회차를 종료할까요?", wide: true,
+      title: "회차를 종료할까요?", size: "xwide",
+      sub: "지금 점수가 최종 결과가 되고 개인 전적에 반영됩니다.",
       body: [
         warnings.map((w) => h("div", { class: "k-notice warn" }, w)),
+        h("div", { class: "k-podium-row" }, ranked.filter((row) => row.rank && row.rank <= 3).slice(0, 3).map(({ team, score, rank }) =>
+          h("div", { class: `p${rank}` }, h("small", {}, rank === 1 ? "🏆 1위" : `${rank}위`), h("b", {}, team.name), h("span", {}, `${score.score}점`)))),
         rankTable(ranked, { compact: true }),
         h("p", { class: "muted" }, "참가자가 오프라인 상태에서 입력하고 아직 보내지 못한 기록은 확인할 수 없습니다."),
-        reason
+        field(warnings.length ? "종료 사유 (필수)" : "메모 (선택)", reason)
       ],
       actions: [{ label: "종료 확정", kind: "danger", run: async () => {
         if (warnings.length && !reason.value.trim()) { toast("사유를 입력해 주세요.", "error"); return false; }
@@ -166,6 +198,7 @@ export function operateView(app, root) {
 
   function render() {
     if (!app.isManager) return h("p", { class: "k-empty" }, "관리자만 볼 수 있습니다.");
+    app.watchMembers();
     const match = current();
     if (!match) return h("section", { class: "panel k-blank" },
       h("h3", {}, "진행 중인 회차가 없습니다"),
@@ -186,29 +219,34 @@ export function operateView(app, root) {
       ["마지막 입력", ({ team, score }) => (score.rounds && team.updatedAt ? agoText(team.updatedAt) : "입력 없음")]
     ];
     const summary = (label, value, note) => h("div", {}, h("dt", {}, label), h("dd", {}, value, note ? h("small", {}, note) : null));
-    return [
-      h("section", { class: "panel" },
-        h("div", { class: "k-title-row" }, h("h2", {}, match.title), h("span", { class: "k-chip live" }, "● 진행 중")),
-        h("p", { class: "muted" }, rulesSummary(match.rules)),
-        h("div", { class: "k-toolbar" },
-          button("규칙 변경", changeRules, "ghost"),
-          button("맵 목록", editMaps, "ghost"),
-          button("+ 중간 참여 팀", addTeam, "ghost"),
-          button("활동 기록", showLogs, "ghost"),
-          button("방송 화면 열기", () => window.open(app.boardUrl(), "_blank", "noopener"), "ghost"),
-          h("span", { class: "k-grow" }),
-          button("삭제", remove, "ghost"),
-          button("■ 회차 종료", finish, "danger"))),
-      allOut ? h("div", { class: "k-notice warn" }, "모든 팀이 서렌했습니다. 종료하거나, 서렌을 취소하거나, 새 팀을 추가할 수 있습니다.") : null,
-      h("dl", { class: "k-facts k-now" },
-        summary("지금까지", lead ? `${lead}라운드` : "시작 전", "가장 많이 입력한 팀 기준"),
-        summary("마지막 입력", latest ? agoText(latest.team.updatedAt) : "—", latest ? latest.team.name : ""),
-        summary("입력이 밀린 팀", lead ? `${waiting.length}팀` : "—", lead && waiting.length ? waiting.map((row) => row.team.name).join(", ") : "")),
-      h("section", { class: "panel" },
-        h("h3", {}, "팀별 진행 상황"),
-        h("p", { class: "muted" }, "팀 이름을 누르면 그 팀 시트로 가서 가점·패널티, 불판 복구, 서렌 취소를 할 수 있습니다."),
-        rankTable(ranked, { onPick: (tid) => app.go(`sheet/${match.id}/${tid}`), more: activity }))
-    ];
+    // 왼쪽은 팀 상황, 오른쪽은 관리 작업. 되돌리기 어려운 마감은 맨 아래 따로 둔다.
+    const action = (title, note, onclick) => h("button", { type: "button", class: "k-action", onclick }, h("b", {}, title), h("small", {}, note));
+    return h("div", { class: "k-live k-ops" },
+      h("div", { class: "k-live-main" },
+        allOut ? h("div", { class: "k-notice warn" }, "모든 팀이 서렌했습니다. 종료하거나, 서렌을 취소하거나, 새 팀을 추가할 수 있습니다.") : null,
+        h("dl", { class: "k-tiles" },
+          summary("지금까지", lead ? `${lead}라운드` : "시작 전", "가장 많이 입력한 팀 기준"),
+          summary("마지막 입력", latest ? agoText(latest.team.updatedAt) : "—", latest ? latest.team.name : "아직 입력 없음"),
+          summary("입력이 밀린 팀", lead ? `${waiting.length}팀` : "—", lead && waiting.length ? waiting.map((row) => row.team.name).join(", ") : "모두 따라오고 있습니다")),
+        h("section", { class: "panel" },
+          h("h3", {}, "팀별 진행 상황"),
+          h("p", { class: "muted" }, "팀 이름을 누르면 그 팀 시트로 가서 가점·패널티, 불판 복구, 서렌 취소를 할 수 있습니다."),
+          rankTable(ranked, { onPick: (tid) => app.go(`sheet/${match.id}/${tid}`), more: activity }))),
+      h("aside", { class: "k-live-side" },
+        h("section", { class: "panel" },
+          h("div", { class: "k-title-row" }, h("h2", {}, match.title), h("span", { class: "k-chip live" }, "● 진행 중")),
+          ruleList(match.rules)),
+        h("section", { class: "panel k-actions" },
+          h("h3", {}, "경기 중 관리"),
+          action("규칙 변경", "점수·치킨·봇킬 규칙", changeRules),
+          action("맵 목록", "이번 회차에서 고를 수 있는 맵", editMaps),
+          action("+ 중간 참여 팀", "늦게 온 사람으로 팀 추가", addTeam),
+          action("활동 기록", "누가 무엇을 바꿨는지", showLogs),
+          action("방송 화면 열기", "OBS·시청자용 순위표", () => window.open(app.boardUrl(), "_blank", "noopener"))),
+        h("section", { class: "panel k-finish" },
+          h("h3", {}, "마감"),
+          button("■ 회차 종료", finish, "danger big wide"),
+          button("이 회차 삭제", remove, "ghost wide"))));
   }
 
   const screen = liveView(root, render);

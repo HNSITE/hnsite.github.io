@@ -2,7 +2,7 @@
 
 import * as store from "./store.js";
 import { MODE_LABEL, STATUS_LABEL, rankTeams } from "./calc.js";
-import { rulesSummary } from "./forms.js";
+import { ruleList } from "./forms.js";
 import { askText, button, dateText, h, liveView, rankTable, run } from "./ui.js";
 
 export async function createNewMatch(app) {
@@ -21,32 +21,51 @@ export function homeView(app, root) {
     const ended = app.matches.filter((m) => m.status === "ended").sort((a, b) => b.endedAt - a.endedAt);
     const out = [];
 
+    // 진행 중일 때는 왼쪽에 순위, 오른쪽에 내 팀·규칙·바로가기를 둔다.
+    let live = null;
     if (active?.status === "active") {
       const teams = app.teams(active.id);
       const myPid = app.myPid();
       const mine = teams?.find((t) => t.players.some((p) => p?.pid === myPid));
       const ranked = teams ? rankTeams(teams, active.rules) : [];
       const myRow = ranked.find((row) => row.team.id === mine?.id);
-      out.push(h("section", { class: "k-hero" },
-        h("div", {},
-          h("span", { class: "k-chip live" }, "● 진행 중"),
-          h("h2", {}, active.title),
-          h("p", {}, rulesSummary(active.rules))),
-        mine
-          ? h("div", { class: "k-hero-team" },
-            h("small", {}, mine.name),
-            h("b", {}, `${myRow.score.score} / ${myRow.score.target}점`),
-            h("small", {}, mine.state === "surrendered" ? "서렌" : `${myRow.rank}위 · ${myRow.score.pct.toFixed(2)}%`),
-            button("내 팀 시트 열기 ›", () => app.go(`sheet/${active.id}/${mine.id}`), "primary big"))
-          : app.isManager && teams?.length
-            ? button("팀 시트 열기 ›", () => app.go(`sheet/${active.id}/${teams[0].id}`), "primary big")
-            : h("p", {}, app.myPid() ? "이번 회차에 참가하지 않아 순위만 볼 수 있습니다." : "관리자가 내 계정을 참가자 닉네임에 연결하면 내 팀 시트를 쓸 수 있습니다.")));
-      out.push(h("section", { class: "panel" },
-        h("div", { class: "k-title-row" }, h("h3", {}, "실시간 순위"),
-          h("div", { class: "k-row wrap" },
-            button("전체 팀 보기 ›", () => app.go("teams"), "ghost"),
-            app.isManager ? button("경기 운영 ›", () => app.go("operate"), "ghost") : null)),
-        teams ? rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? (tid) => app.go(`sheet/${active.id}/${tid}`) : null }) : h("p", { class: "k-empty" }, "불러오는 중입니다…")));
+      const open = (tid) => app.go(`sheet/${active.id}/${tid}`);
+      const leaders = ranked.filter((row) => row.team.state !== "surrendered").slice(0, 3);
+      live = {
+        main: [
+          leaders.length ? h("ol", { class: "k-leaders" }, leaders.map(({ team, score, rank }) => h("li", { class: `p${rank} ${team.id === mine?.id ? "me" : ""}` },
+            h("span", {}, rank === 1 ? "🏆 1위" : `${rank}위`, team.id === mine?.id ? h("em", {}, "내 팀") : null),
+            h("b", {}, team.name),
+            h("small", {}, team.players.filter(Boolean).map((p) => p.name).join(" · ")),
+            h("p", {}, h("strong", {}, score.score), ` / ${score.target}점`),
+            h("span", { class: "k-bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100))}%` })),
+            h("small", {}, score.reached ? "🎯 목표 달성" : `목표까지 ${score.remain}점`)))) : null,
+          h("section", { class: "panel" },
+            h("h3", {}, "실시간 순위"),
+            teams ? rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? open : null }) : h("p", { class: "k-empty" }, "불러오는 중입니다…"))
+        ],
+        side: [
+          h("section", { class: "k-hero k-live-mine" },
+            h("span", { class: "k-chip live" }, "● 진행 중"),
+            h("h2", {}, active.title),
+            mine
+              ? [
+                h("div", { class: "k-hero-team" },
+                  h("small", {}, mine.name),
+                  h("b", {}, `${myRow.score.score} / ${myRow.score.target}점`),
+                  h("small", {}, mine.state === "surrendered" ? "서렌" : `${myRow.rank}위 · ${myRow.score.pct.toFixed(2)}%`)),
+                button("내 팀 시트 열기 ›", () => open(mine.id), "primary big wide")
+              ]
+              : app.isManager && teams?.length
+                ? button("팀 시트 열기 ›", () => open(teams[0].id), "primary big wide")
+                : h("p", {}, app.myPid() ? "이번 회차에 참가하지 않아 순위만 볼 수 있습니다." : "관리자가 내 계정을 참가자 닉네임에 연결하면 내 팀 시트를 쓸 수 있습니다."),
+            h("div", { class: "k-live-links" },
+              button("전체 팀 보기 ›", () => app.go("teams"), "ghost"),
+              app.isManager ? button("경기 운영 ›", () => app.go("operate"), "ghost") : null,
+              app.isManager ? button("+ 다음 회차 준비", () => createNewMatch(app), "ghost") : null)),
+          h("section", { class: "panel" }, h("h3", {}, "이번 경기 규칙"), ruleList(active.rules))
+        ]
+      };
     } else {
       const empty = !Object.keys(app.roster).length;
       const steps = [["참가자 고르기", "명단에서 오늘 할 사람을 체크"], ["팀 짜기", "티어에 맞춰 자동 또는 직접"], ["경기 시작", "팀마다 점수 시트가 생김"], ["점수 입력", "순위가 바로 갱신됨"]];
@@ -68,12 +87,9 @@ export function homeView(app, root) {
     const lower = [];
     if (app.isManager && drafts.length) {
       lower.push(h("section", { class: "panel" },
-        h("div", { class: "k-title-row" }, h("h3", {}, "준비 중인 회차"),
-          active ? button("+ 새 회차 준비", () => createNewMatch(app), "ghost") : null),
+        h("h3", {}, "준비 중인 회차"),
         drafts.map((m) => h("button", { type: "button", class: "k-item", onclick: () => app.go(`setup/${m.id}`) },
           h("b", {}, m.title), h("span", {}, `${MODE_LABEL[m.rules.mode]} · 참가 ${m.candidates?.length || 0}명 · ${m.teams?.length || 0}팀`), h("em", {}, "이어서 준비 ›")))));
-    } else if (app.isManager && active) {
-      out.push(h("div", { class: "k-foot" }, button("+ 다음 회차 준비", () => createNewMatch(app), "ghost")));
     }
 
     if (ended.length) {
@@ -84,6 +100,7 @@ export function homeView(app, root) {
           h("span", {}, `🏆 ${m.result?.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ") || "우승 없음"}`),
           h("em", {}, `${STATUS_LABEL[m.status]} · ${dateText(m.endedAt)}`)))));
     }
+    if (live) return h("div", { class: "k-live k-playing" }, h("div", { class: "k-live-main" }, live.main), h("aside", { class: "k-live-side" }, live.side, lower));
     if (lower.length) out.push(h("div", { class: `k-split${lower.length > 1 ? "" : " one"}` }, lower));
     return out;
   }

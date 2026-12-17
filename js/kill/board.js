@@ -55,18 +55,23 @@ function playerRows(rules) {
 // 순위가 바뀐 팀은 1분 동안 "▲1"처럼 변동 폭을 보여 준다.
 const moves = new Map();
 
-function row(key, rank, name, cells, extra = "") {
+function row(key, rank, { name, mark, sub, bar, note, value, lead }, extra = "") {
   const before = lastRanks.get(key);
   const changed = Boolean(before && rank && before !== rank);
   if (changed) moves.set(key, { diff: before - rank, at: Date.now() });
   const move = moves.get(key);
   const badge = move && Date.now() - move.at < 60000
     ? h("i", { class: `move ${move.diff > 0 ? "up" : "down"}` }, `${move.diff > 0 ? "▲" : "▼"}${Math.abs(move.diff)}`) : null;
-  return h("tr", { class: `${changed ? (rank < before ? "up" : "down") : ""} ${rank === 1 ? "first" : ""} ${extra}` },
-    h("td", { class: "place" }, rank ?? "서렌"), h("td", { class: "name" }, name, badge), cells);
+  // 시작 직후처럼 모두 0이면 1~3위 색을 칠하지 않는다.
+  return h("li", { class: `${changed ? (rank < before ? "up" : "down") : ""} ${lead && rank && rank <= 3 ? `r${rank}` : ""} ${extra}` },
+    h("span", { class: `place ${rank ? "" : "word"}` }, rank ?? "서렌"),
+    h("div", { class: "who" }, h("b", {}, h("span", {}, name), mark, badge), h("small", {}, sub), bar),
+    h("span", { class: "extra" }, note),
+    h("span", { class: "main" }, value));
 }
 
-const head = (columns) => h("thead", {}, h("tr", {}, columns.map(([text, cls]) => h("th", { class: cls }, text))));
+// 7개가 넘으면 두 줄로 나눠 방송 화면 한 장에 담는다.
+const list = (items) => h("ol", { class: items.length > 7 ? "two" : "", style: `--rows:${Math.ceil(items.length / 2)}` }, items);
 
 function draw() {
   if (!board) return;
@@ -79,31 +84,35 @@ function draw() {
   if (showPlayers) {
     const [label] = METRICS[metric] || METRICS.kills;
     note = ended ? "최종 결과" : `개인 ${label} 순위`;
-    table = h("table", {}, head([["순위", "place"], ["닉네임", "name"], ["팀", "sub"], ["경기", "extra"], [label, ""]]),
-      h("tbody", {}, playerRows(match.rules).map((p) => {
-        ranks.set(p.key, p.rank);
-        return row(p.key, p.rank, p.name, [h("td", { class: "sub" }, p.team), h("td", { class: "extra" }, p.rounds), h("td", { class: "main" }, p.value)]);
-      })));
+    table = list(playerRows(match.rules).map((p) => {
+      ranks.set(p.key, p.rank);
+      const lead = p.value === "PERFECT" || Number(p.value) > 0;
+      return row(p.key, p.rank, { name: p.name, sub: p.team, note: `${p.rounds}경기`, value: p.value, lead });
+    }));
   } else {
-    const list = rankTeams(teams, match.rules).slice(0, limit || undefined);
-    const targets = [...new Set(list.map((item) => item.score.target))].sort((a, b) => a - b);
-    const rounds = Math.max(0, ...list.map((item) => item.score.rounds));
+    const ranked = rankTeams(teams, match.rules).slice(0, limit || undefined);
+    const targets = [...new Set(ranked.map((item) => item.score.target))].sort((a, b) => a - b);
+    const rounds = Math.max(0, ...ranked.map((item) => item.score.rounds));
     const goal = targets.length > 1 ? `${targets[0]}~${targets[targets.length - 1]}점` : `${targets[0] ?? 0}점`;
     note = ended ? "최종 결과" : `목표 ${goal} · ${rounds}라운드 진행 중`;
-    table = h("table", {}, head([["순위", "place"], ["팀", "name"], ["목표까지", "bar"], ["치킨", "extra"], ["점수", ""]]),
-      h("tbody", {}, list.map(({ team, score, rank }) => {
-        ranks.set(team.id, rank);
-        const width = Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100));
-        return row(team.id, rank, [team.name, score.reached && team.state !== "surrendered" ? h("em", {}, "🎯 달성") : null], [
-          h("td", { class: "bar" }, h("div", { role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` }))),
-          h("td", { class: "extra" }, score.chickens),
-          h("td", { class: "main" }, score.score, targets.length > 1 ? h("small", {}, `/${score.target}`) : null)
-        ], team.state === "surrendered" ? "out" : "");
-      })));
+    table = list(ranked.map(({ team, score, rank }) => {
+      ranks.set(team.id, rank);
+      const width = Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100));
+      const done = score.reached && team.state !== "surrendered";
+      return row(team.id, rank, {
+        name: team.name,
+        mark: done ? h("em", {}, "🎯 달성") : null,
+        sub: team.players.filter(Boolean).map((p) => p.name).join(" · "),
+        bar: h("div", { class: "bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
+        note: score.chickens ? `🍗 ${score.chickens}` : "",
+        value: [score.score, targets.length > 1 ? h("small", {}, `/${score.target}`) : null],
+        lead: score.score > 0
+      },`${team.state === "surrendered" ? "out" : ""} ${done ? "done" : ""}`);
+    }));
   }
   lastRanks = new Map([...lastRanks, ...ranks]);
   const title = `${match.title} ${ended ? "순위" : showPlayers ? "개인 순위" : "실시간 순위"}`;
-  host.replaceChildren(h("header", {}, h("h1", {}, title), h("span", {}, note)), table);
+  host.replaceChildren(h("header", {}, h("span", { class: `state ${ended ? "end" : ""}` }, ended ? "최종" : "LIVE"), h("h1", {}, title), h("span", { class: "note" }, note)), table);
 }
 function watchMatch(id) {
   if (id === matchId) return;

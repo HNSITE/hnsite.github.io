@@ -2,9 +2,9 @@
 
 import * as store from "./store.js";
 import {
-  GROUP_LABEL, MODE_LABEL, STATUS_LABEL, careerStats, csvText, groupOfRound, kdText, normalizeName, rankTeams, ratio, roundScore
+  GROUP_LABEL, MODE_LABEL, STATUS_LABEL, careerStats, csvText, groupOfRound, kdText, normalizeName, num, rankTeams, ratio, roundScore
 } from "./calc.js";
-import { rulesSummary } from "./forms.js";
+import { ruleList, rulesSummary } from "./forms.js";
 import { askText, button, dateText, download, h, liveView, modal, rankTable, run, showConfirm } from "./ui.js";
 
 const myTeamIn = (app, match) => {
@@ -54,11 +54,19 @@ export function matchView(app, root, { matchId }) {
     const mine = teams.find((t) => t.players.some((p) => p?.pid === pid));
     const winners = match.result?.teams.filter((t) => t.rank === 1);
 
-    return [
-      h("section", { class: "panel" },
-        h("div", { class: "k-title-row" }, h("h2", {}, match.title), h("span", { class: "k-chip" }, STATUS_LABEL[match.status])),
-        h("p", { class: "muted" }, `${dateText(match.startedAt)} 시작${match.endedAt ? ` · ${dateText(match.endedAt)} 종료` : ""} · ${rulesSummary(match.rules)}`),
-        winners ? (winners.length
+    const people = (match.result?.teams.flatMap((t) => t.players.map((p) => ({ ...p, team: t }))) || [])
+      .sort((a, b) => num(b.kills) - num(a.kills) || num(b.damage) - num(a.damage));
+    // 가장 잘한 사람을 먼저 보여 준다. 기록이 0이면 칸을 만들지 않는다.
+    const best = (label, value, unit) => {
+      const top = [...people].sort((a, b) => value(b) - value(a))[0];
+      return top && value(top) > 0 ? h("div", {}, h("small", {}, label), h("b", {}, top.name), h("span", {}, `${value(top).toLocaleString("ko-KR")}${unit}`)) : null;
+    };
+    const awards = [best("최다 킬", (p) => num(p.kills), "킬"), best("최고 딜", (p) => num(p.damage), "딜"), best("한 판 최다 킬", (p) => num(p.maxKills), "킬")].filter(Boolean);
+    const date = (ms) => (ms ? dateText(ms) : "—");
+
+    return h("div", { class: "k-live k-result" },
+      h("div", { class: "k-live-main" },
+        winners ? h("section", { class: "panel" }, winners.length
           ? h("div", { class: "home-podium k-podium" }, [2, 1, 3].map((place) => {
             const list = match.result.teams.filter((t) => t.rank === place);
             return h("div", { class: `place p${place}` },
@@ -66,37 +74,39 @@ export function matchView(app, root, { matchId }) {
               h("b", {}, list.map((t) => t.name).join(", ") || "—"),
               h("small", {}, list[0] ? `${list[0].score}점` : ""));
           }))
-          : h("p", { class: "k-winner" }, "우승 팀 없음")) : null,
-        h("div", { class: "k-toolbar" },
-          button("CSV 내려받기 (엑셀)", () => run(() => exportMatch(app, match)), "ghost"),
-          mine ? button("내 팀 시트", () => app.go(`sheet/${matchId}/${mine.id}`), "ghost") : null,
-          h("span", { class: "k-grow" }),
+          : h("p", { class: "k-winner" }, "우승 팀 없음"),
+        awards.length ? h("div", { class: "k-awards" }, awards) : null) : null,
+        h("section", { class: "panel" }, h("h3", {}, "순위"),
+          rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? (tid) => app.go(`sheet/${matchId}/${tid}`) : null })),
+        match.result ? h("section", { class: "panel" }, h("h3", {}, "개인 기록"),
+          h("div", { class: "k-scroll" }, h("table", { class: "k-table" },
+            h("thead", {}, h("tr", {}, ["닉네임", "팀", "티어", "킬", "딜", "사망", "K/D"].map((x) => h("th", {}, x)))),
+            h("tbody", {}, people.map((p) => h("tr", { class: p.pid === pid ? "mine" : "" },
+              h("td", { class: "name" }, p.name), h("td", {}, p.team.name), h("td", {}, p.tierName),
+              [p.kills, p.damage, p.deaths, kdText(p.kills, p.deaths, p.team.rounds)].map((v) => h("td", { class: "num" }, v ?? "—")))))))) : null),
+      h("aside", { class: "k-live-side" },
+        h("section", { class: "panel" },
+          h("div", { class: "k-title-row" }, h("h2", {}, match.title), h("span", { class: "k-chip" }, STATUS_LABEL[match.status])),
+          ruleList(match.rules, [["시작", date(match.startedAt)], ["종료", date(match.endedAt)]])),
+        h("section", { class: "panel k-actions" },
+          button("CSV 내려받기 (엑셀)", () => run(() => exportMatch(app, match)), "ghost wide"),
+          mine ? button("내 팀 시트", () => app.go(`sheet/${matchId}/${mine.id}`), "ghost wide") : null,
           app.isManager ? [
             button("이름 변경", async () => {
               const title = await askText("회차 이름 변경", "전적에는 영향이 없습니다.", { value: match.title });
               if (title !== null) await run(() => store.renameMatch(matchId, title), "바꿨습니다.");
-            }, "ghost"),
+            }, "ghost wide"),
             match.status === "ended" ? button("재개", async () => {
               const reason = await askText("회차 재개", "재개하면 이 회차는 전적에서 빠졌다가 다시 종료할 때 반영됩니다. 사유를 입력해 주세요.", { confirm: "재개" });
               if (reason !== null && await run(() => store.reopenMatch(matchId, reason), "재개했습니다.")) app.go("operate");
-            }, "ghost") : null,
+            }, "ghost wide") : null,
             match.status === "deleted"
-              ? button("복구", () => run(() => store.restoreMatch(matchId), "복구했습니다."), "")
+              ? button("복구", () => run(() => store.restoreMatch(matchId), "복구했습니다."), "wide")
               : match.status === "ended" ? button("삭제", async () => {
                 const reason = await askText("회차 삭제", "전적에서 빠집니다. 관리자는 복구할 수 있습니다.", { confirm: "삭제" });
                 if (reason !== null && await run(() => store.deleteMatch(matchId, reason), "삭제했습니다.")) app.go("record");
-              }, "danger") : null
-          ] : null)),
-      h("section", { class: "panel" }, h("h3", {}, "순위"),
-        rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? (tid) => app.go(`sheet/${matchId}/${tid}`) : null })),
-      match.result ? h("section", { class: "panel" }, h("h3", {}, "개인 기록"),
-        h("div", { class: "k-scroll" }, h("table", { class: "k-table" },
-          h("thead", {}, h("tr", {}, ["닉네임", "팀", "티어", "킬", "딜", "사망", "K/D"].map((x) => h("th", {}, x)))),
-          h("tbody", {}, match.result.teams.flatMap((t) => t.players.map((p) => ({ ...p, team: t })))
-            .sort((a, b) => b.kills - a.kills || b.damage - a.damage)
-            .map((p) => h("tr", {}, h("td", { class: "name" }, p.name), h("td", {}, p.team.name), h("td", {}, p.tierName),
-              [p.kills, p.damage, p.deaths, kdText(p.kills, p.deaths, p.team.rounds)].map((v) => h("td", { class: "num" }, v)))))))) : null
-    ];
+              }, "ghost out wide") : null
+          ] : null)));
   }
 
   const screen = liveView(root, render);
@@ -130,14 +140,25 @@ export function recordView(app, root) {
     const pastCard = (m) => {
       const mine = myTeamIn(app, m);
       const winners = m.result?.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ");
+      const champions = (m.result?.teams || []).filter((t) => t.rank === 1).flatMap((t) => t.players.map((p) => p.name)).join(" · ");
       return h("button", { type: "button", class: `k-past ${m.status}`, onclick: () => app.go(`match/${m.id}`) },
-        h("em", {}, `${MODE_LABEL[m.rules.mode]} · ${dateText(m.startedAt)}`),
+        h("em", {}, `${MODE_LABEL[m.rules.mode]} · ${dateText(m.startedAt || m.endedAt)}`),
         h("b", {}, m.title),
-        h("span", {}, m.status === "ended" ? `🏆 ${winners || "우승 팀 없음"}` : STATUS_LABEL[m.status]),
+        h("span", {}, m.status === "ended" ? `🏆 ${winners || "우승 팀 없음"}` : STATUS_LABEL[m.status], champions ? h("i", {}, champions) : null),
         h("small", {}, mine ? `내 팀 ${mine.name} · ${mine.rank ? `${mine.rank}위` : "서렌"} · ${mine.score}점` : m.result ? `${m.result.teams.length}팀 참가` : ""));
     };
 
+    // 지난 회차 전체를 한눈에: 몇 번 했는지, 누가 많이 이겼는지, 최근 우승은 누구인지.
+    const ended = past.filter((m) => m.status === "ended");
+    const champion = careerStats(ended).filter((row) => row.wins).sort((a, b) => b.wins - a.wins || b.kills - a.kills)[0];
+    const latest = ended.find((m) => m.result?.teams.some((t) => t.rank === 1));
+    const tile = (label, value, note) => h("div", {}, h("dt", {}, label), h("dd", {}, value, h("small", {}, note)));
+
     return [
+      ended.length ? h("dl", { class: "k-tiles" },
+        tile("지난 회차", `${ended.length}회`, `참가한 사람 ${careerStats(ended).length}명`),
+        tile("최다 우승", champion ? app.roster[champion.pid]?.name || champion.name : "—", champion ? `${champion.wins}번 우승` : ""),
+        tile("최근 우승", latest ? latest.result.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ") : "—", latest ? latest.title : "")) : null,
       running.map((m) => h("div", { class: "k-running" },
         h("span", { class: "k-chip live" }, "● 진행 중"),
         h("b", {}, m.title),
@@ -172,10 +193,20 @@ export function recordView(app, root) {
         return team && { m, team, p: team.players.find((p) => p.pid === row.pid) };
       }).filter(Boolean);
     const best = Math.max(1, ...list.slice(0, 20).map((x) => x.p.kills));
+    const stat = (label, value, note) => h("div", {}, h("dt", {}, label), h("dd", {}, value, note ? h("small", {}, note) : null));
     modal({
-      title: `${row.name} 전적`, wide: true,
+      title: `${row.name} 전적`, size: "xwide",
+      sub: "종료한 회차만 집계합니다.",
       body: [
-        h("p", {}, `참가 ${row.played} · 우승 ${row.wins} (${row.winRate}%) · 목표 달성 ${row.reached} · 경기 ${row.rounds} · K/D ${row.kd} · 최고 딜 ${row.maxDamage} · 생존 ${row.rounds - row.deaths}회 (${ratio(row.rounds - row.deaths, row.rounds, 100)}%) · 치킨율 ${ratio(row.chickens, row.rounds, 100)}%`),
+        h("dl", { class: "k-tiles four compact" },
+          stat("참가", `${row.played}회`, `우승 ${row.wins}회 (${row.winRate}%)`),
+          stat("K/D", row.kd, `킬 ${row.kills} · 사망 ${row.deaths}`),
+          stat("평균 딜", row.avgDamage, `최고 ${row.maxDamage}`),
+          stat("경기", `${row.rounds}판`, `치킨율 ${ratio(row.chickens, row.rounds, 100)}%`),
+          stat("평균 순위", row.avgRank, `목표 달성 ${row.reached}회`),
+          stat("평균 킬", row.avgKill, `최고 ${row.maxKills}킬`),
+          stat("생존", `${row.rounds - row.deaths}회`, `${ratio(row.rounds - row.deaths, row.rounds, 100)}%`),
+          stat("서렌", `${row.surrenders}회`)),
         h("h4", {}, "최근 회차 킬"),
         h("div", { class: "k-chart" }, list.slice(0, 20).reverse().map((x) => h("div", { title: `${x.m.title}: ${x.p.kills}킬` },
           h("small", {}, x.p.kills), h("i", { style: `height:${(x.p.kills / best) * 90 + 2}px` })))),
@@ -193,7 +224,16 @@ export function recordView(app, root) {
     if (!rows.length) return h("p", { class: "k-empty" }, "종료한 회차가 있으면 전적이 쌓입니다.");
     const value = (row) => (sort === "name" ? row.name : sort === "kd" ? row.kdValue : row[sort] === "—" ? -1 : Number(row[sort]));
     rows.sort((a, b) => (sort === "name" ? value(a).localeCompare(value(b), "ko") : sort === "avgRank" ? (value(a) < 0) - (value(b) < 0) || value(a) - value(b) : value(b) - value(a)));
+    const leader = (label, score, text) => {
+      const top = [...rows].sort((a, b) => score(b) - score(a))[0];
+      return top && score(top) > 0 ? h("div", {}, h("dt", {}, label), h("dd", {}, h("button", { type: "button", class: "k-link", onclick: () => detail(top) }, top.name), h("small", {}, text(top)))) : null;
+    };
     return [
+      h("dl", { class: "k-tiles four" },
+        leader("최다 우승", (r) => r.wins, (r) => `${r.wins}번 · 우승률 ${r.winRate}%`),
+        leader("최다 킬", (r) => r.kills, (r) => `${r.kills}킬`),
+        leader("평균 딜", (r) => (r.rounds ? r.damage / r.rounds : 0), (r) => `${r.avgDamage}`),
+        leader("K/D", (r) => r.kdValue, (r) => `${r.kd}`)),
       h("div", { class: "k-scroll" }, h("table", { class: "k-table" },
         h("thead", {}, h("tr", {}, COLUMNS.map(([id, label]) => h("th", {}, h("button", { type: "button", class: `k-sort ${sort === id ? "on" : ""}`, onclick: () => { sort = id; screen.redraw(); } }, label))))),
         h("tbody", {}, rows.map((row) => h("tr", { class: row.pid === app.myPid() ? "mine" : "" }, COLUMNS.map(([id]) => h("td", { class: id === "name" ? "name" : "num" },

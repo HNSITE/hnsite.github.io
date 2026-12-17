@@ -1,14 +1,16 @@
-// 티어별 명단 (관리자): 티어 열마다 Enter·붙여넣기 등록, 여러 명 이동, 계정 연결
+// 티어별 명단 (관리자): 채널 사용자에게 티어를 정한다. 여러 명 이동, 붙여넣어 티어 정하기, 계정 연결
 
 import * as store from "./store.js";
 import { newId, normalizeName, num, parseCount } from "./calc.js";
+import { channelPlayers, ensureEntries, linkNotice, pendingUids } from "./players.js";
 import { button, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
 
 export function rosterView(app, root) {
   let search = "";
   let showInactive = false;
+  let bulkText = ""; // 다시 그려도 입력하던 명단이 남도록 둔다.
+  let bulkTier = "";
   const selected = new Set();
-  let members = null;
 
   const tiers = () => app.settings.tiers;
   const tierOf = (person) => (tiers().some((t) => t.id === person.tier) ? person.tier : null);
@@ -16,61 +18,40 @@ export function rosterView(app, root) {
 
   const findByName = (name) => Object.entries(app.roster).find(([, p]) => [p.name, ...(p.prev || [])].some((n) => normalizeName(n) === normalizeName(name)));
 
-  async function move(ids, tier) {
+  // 명단에 아직 없는 채널 사용자(키가 u:로 시작)는 먼저 명단에 올린다.
+  async function resolve(keys) {
+    const fresh = channelPlayers(app).filter((p) => !p.pid && keys.includes(p.key));
+    const created = fresh.length ? await ensureEntries(app, fresh) : [];
+    return created && keys.filter((key) => !key.startsWith("u:")).concat(created);
+  }
+
+  async function move(keys, tier, revive = false) {
+    const ids = await resolve(keys);
+    if (!ids) return false;
     const changes = {};
-    for (const pid of ids) changes[pid] = { tier };
-    if (await run(() => store.saveRoster(changes), `${ids.length}명을 ${tierName(tier)}(으)로 옮겼습니다.`)) {
-      store.log("티어 변경", `${ids.map((pid) => app.roster[pid]?.name).join(", ")} → ${tierName(tier)}`);
-      selected.clear();
-      screen.redraw();
-    }
+    for (const pid of ids) changes[pid] = revive ? { tier, active: true } : { tier };
+    if (!await run(() => store.saveRoster(changes), `${ids.length}명을 ${tierName(tier)}(으)로 옮겼습니다.`)) return false;
+    store.log("티어 변경", `${ids.map((pid) => app.roster[pid]?.name).join(", ")} → ${tierName(tier)}`);
+    selected.clear();
+    screen.redraw();
+    return true;
   }
 
-  // 여러 이름을 한 티어에 등록한다. 겹치는 이름은 미리 보여 주고 확정한 것만 저장한다.
-  async function add(names, tier) {
-    const fresh = [];
-    const moving = [];
-    const same = [];
-    const revive = [];
-    const seen = new Set();
-    for (const raw of names) {
-      const name = raw.trim().slice(0, 30);
-      const key = normalizeName(name);
-      if (!name || seen.has(key)) continue;
-      seen.add(key);
-      const hit = findByName(name);
-      if (!hit) fresh.push(name);
-      else if (hit[1].active === false) revive.push(hit);
-      else if (tierOf(hit[1]) === tier) same.push(hit[1].name);
-      else moving.push(hit);
-    }
-    const apply = async () => {
-      const changes = {};
-      for (const name of fresh) changes[newId("p")] = { name, tier, uid: null, active: true, createdAt: Date.now() };
-      for (const [pid] of moving) changes[pid] = { tier };
-      for (const [pid] of revive) changes[pid] = { tier, active: true };
-      if (!Object.keys(changes).length) return true;
-      return Boolean(await run(() => store.saveRoster(changes), `${tierName(tier)}: 신규 ${fresh.length} · 이동 ${moving.length + revive.length}`));
-    };
-    if (!moving.length && !revive.length && names.length === 1) {
-      if (same.length) return toast(`${same[0]}님은 이미 ${tierName(tier)}에 있습니다.`, "error");
-      return apply();
-    }
-    modal({
-      title: `${tierName(tier)}에 등록`,
-      body: [
-        h("p", {}, `새로 등록 ${fresh.length}명: ${fresh.join(", ") || "없음"}`),
-        moving.length ? h("p", {}, `티어 이동 ${moving.length}명: ${moving.map(([, p]) => `${p.name}(${tierName(tierOf(p))} → ${tierName(tier)})`).join(", ")}`) : null,
-        revive.length ? h("p", {}, `비활성에서 복귀 ${revive.length}명: ${revive.map(([, p]) => p.name).join(", ")}`) : null,
-        same.length ? h("p", { class: "muted" }, `이미 등록 ${same.length}명: ${same.join(", ")}`) : null
-      ],
-      actions: [{ label: "저장", run: apply }]
-    });
+  // 붙여넣은 이름 가운데 채널 사용자(또는 이미 명단에 있는 사람)만 그 티어로 옮긴다.
+  async function assignByName(names, tier, done) {
+    const index = new Map();
+    for (const p of channelPlayers(app)) for (const n of [p.account, ...p.prev, p.name]) index.set(normalizeName(n), p.key);
+    for (const [pid, person] of Object.entries(app.roster)) for (const n of [...(person.prev || []), person.name]) index.set(normalizeName(n), pid);
+    const lines = [...new Set(names.map((x) => x.trim()).filter(Boolean))];
+    const keys = [...new Set(lines.map((line) => index.get(normalizeName(line))).filter(Boolean))];
+    const missing = lines.filter((line) => !index.has(normalizeName(line)));
+    if (keys.length && !await move(keys, tier, true)) return;
+    if (missing.length) toast(`채널 사용자가 아니라 빠진 ${missing.length}명: ${missing.join(", ")}`, "error");
+    done?.();
   }
-
   async function edit(pid) {
     const person = app.roster[pid];
-    if (!members) members = await run(() => store.listMembers());
+    const members = app.members || await run(() => store.listMembers());
     const list = Array.isArray(members) ? [...members] : [];
     if (!list.some((m) => m.uid === app.uid)) list.push({ uid: app.uid, name: `${app.userName} (나)` });
     const linked = new Map(Object.entries(app.roster).filter(([id, p]) => p.uid && id !== pid).map(([, p]) => [p.uid, p.name]));
@@ -83,17 +64,19 @@ export function rosterView(app, root) {
     const active = h("input", { type: "checkbox", checked: person.active !== false });
     const used = app.matches.some((m) => m.candidates?.includes(pid) || m.result?.teams.some((t) => t.players.some((p) => p.pid === pid))) || app.activePids().has(pid);
     const close = modal({
-      title: "참가자 정보",
+      title: "참가자 정보", wide: true,
       body: [
-        field("닉네임", name, person.prev?.length ? `이전 닉네임: ${person.prev.join(", ")}` : null),
-        field("티어", tier),
-        field("로그인 계정 연결", account, "연결하면 그 계정이 자기 팀 시트를 입력할 수 있습니다."),
+        h("div", { class: "k-two-pane even" },
+          field("닉네임", name, person.prev?.length ? `이전 닉네임: ${person.prev.join(", ")}` : null),
+          field("티어", tier)),
+        field("채널 사용자 계정", account, "계정이 연결되어 있어야 경기에 참가하고, 자기 팀 시트를 입력할 수 있습니다."),
         h("label", { class: "k-check" }, active, h("span", {}, "활성 (새 회차에서 선택 가능)")),
-        used ? h("p", { class: "muted" }, "경기 기록이 있어 삭제 대신 비활성화만 할 수 있습니다.")
-          : button("참가자 삭제", async () => {
+        h("div", { class: "k-danger-zone" },
+          h("p", {}, used ? "경기 기록이 있어 삭제 대신 비활성화만 할 수 있습니다." : "명단에서 지우면 되돌릴 수 없습니다."),
+          used ? null : button("참가자 삭제", async () => {
             if (!await showConfirm(`${person.name}님을 명단에서 삭제할까요?`, { danger: true, confirmText: "삭제" })) return;
             if (await run(() => store.saveRoster({ [pid]: null }), "삭제했습니다.")) close();
-          }, "danger small")
+          }, "danger small"))
       ],
       actions: [{ label: "저장", run: async () => {
         const next = name.value.trim();
@@ -117,18 +100,21 @@ export function rosterView(app, root) {
   function editTiers() {
     let list = tiers().map((t) => ({ ...t }));
     const host = h("div", {});
-    const draw = () => host.replaceChildren(...list.map((tier, i) => h("div", { class: "k-row k-tier-edit" },
-      h("input", { class: "k-grow", value: tier.name, maxlength: "12", placeholder: "이름", "aria-label": "티어 이름", oninput: (e) => { tier.name = e.target.value; } }),
-      h("label", {}, "목표", h("input", { type: "number", min: "0", value: tier.goal, oninput: (e) => { tier.goal = parseCount(e.target.value); } })),
-      h("label", {}, "사망 −", h("input", { type: "number", min: "0", value: tier.death, oninput: (e) => { tier.death = parseCount(e.target.value); } })),
-      button("↑", () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(); }, "ghost small", { disabled: i === 0, title: "위로" }),
-      button("↓", () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; draw(); }, "ghost small", { disabled: i === list.length - 1, title: "아래로" }),
-      button("✕", () => { list = list.filter((item) => item !== tier); draw(); }, "ghost small", { title: "삭제" }))));
+    const draw = () => host.replaceChildren(
+      h("div", { class: "k-tier-edit head" }, ["티어 이름", "목표 점수", "사망 감점", "순서 · 삭제"].map((x) => h("span", {}, x))),
+      ...list.map((tier, i) => h("div", { class: "k-tier-edit" },
+        h("input", { value: tier.name, maxlength: "12", placeholder: "이름", "aria-label": "티어 이름", oninput: (e) => { tier.name = e.target.value; } }),
+        h("input", { type: "number", min: "0", value: tier.goal, "aria-label": "목표 점수", oninput: (e) => { tier.goal = parseCount(e.target.value); } }),
+        h("input", { type: "number", min: "0", value: tier.death, "aria-label": "사망 감점", oninput: (e) => { tier.death = parseCount(e.target.value); } }),
+        h("span", {},
+          button("↑", () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(); }, "ghost small", { disabled: i === 0, title: "위로" }),
+          button("↓", () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; draw(); }, "ghost small", { disabled: i === list.length - 1, title: "아래로" }),
+          button("✕", () => { list = list.filter((item) => item !== tier); draw(); }, "ghost small", { title: "삭제" })))));
     draw();
     modal({
       title: "티어 설정", wide: true,
-      body: [h("p", { class: "muted" }, "위에 있을수록 상위 티어입니다. 삭제한 티어의 참가자는 미배정이 됩니다. 진행 중인 회차에는 영향이 없습니다."),
-        host, button("+ 티어 추가", () => { list.push({ id: newId("r"), name: `${list.length}티어`, goal: 0, death: 0 }); draw(); }, "ghost")],
+      sub: "위에 있을수록 상위 티어입니다. 삭제한 티어의 참가자는 미배정이 됩니다. 진행 중인 회차에는 영향이 없습니다.",
+      body: [host, button("+ 티어 추가", () => { list.push({ id: newId("r"), name: `${list.length}티어`, goal: 0, death: 0 }); draw(); }, "ghost")],
       actions: [{ label: "저장", run: async () => {
         for (const tier of list) {
           tier.name = String(tier.name).trim();
@@ -143,63 +129,75 @@ export function rosterView(app, root) {
 
   function render() {
     if (!app.isManager) return h("p", { class: "k-empty" }, "관리자만 볼 수 있습니다.");
+    app.watchMembers();
     const query = normalizeName(search);
-    const entries = Object.entries(app.roster).filter(([, p]) => showInactive || p.active !== false)
-      .sort((a, b) => a[1].name.localeCompare(b[1].name, "ko"));
+    const players = channelPlayers(app);
+    const linked = new Set(players.filter((p) => p.pid).map((p) => p.pid));
+    const pending = app.members ? pendingUids(app) : new Set();
+    // 명단 항목과, 아직 명단에 없는 채널 사용자를 함께 보여 준다.
+    const entries = [
+      ...Object.entries(app.roster).filter(([, p]) => showInactive || p.active !== false)
+        .map(([pid, p]) => ({ key: pid, name: p.name, prev: p.prev || [], tier: tierOf(p), off: p.active === false, member: !app.members || linked.has(pid) })),
+      ...players.filter((p) => !p.pid && !pending.has(p.uid)).map((p) => ({ key: p.key, name: p.name, prev: [], tier: null, off: false, member: true }))
+    ].sort((a, b) => a.name.localeCompare(b.name, "ko"));
     const columns = [...tiers().map((t) => ({ ...t })), { id: null, name: "미배정" }];
-    for (const pid of [...selected]) if (!app.roster[pid]) selected.delete(pid);
+    for (const key of [...selected]) if (!entries.some((item) => item.key === key)) selected.delete(key);
 
-    return [
+    const strangers = entries.filter((item) => !item.member && !item.off).length;
+    const addBulk = () => {
+      const names = bulkText.split(/[\r\n\t]+/).filter((x) => x.trim());
+      if (!names.length) return toast("닉네임을 붙여넣어 주세요.", "error");
+      assignByName(names, tiers().some((t) => t.id === bulkTier) ? bulkTier : null, () => { bulkText = ""; screen.redraw(); });
+    };
+    const tierPick = h("select", { "aria-label": "정할 티어", onchange: (e) => { bulkTier = e.target.value; } },
+      h("option", { value: "" }, "미배정"), tiers().map((t) => h("option", { value: t.id }, t.name)));
+    tierPick.value = bulkTier;
+    // 왼쪽은 티어별 칸, 오른쪽은 인원 요약과 한 번에 티어 정하기.
+    const side = h("aside", { class: "k-live-side" },
+      h("section", { class: "panel" },
+        h("div", { class: "k-headcount" },
+          h("div", {}, h("small", {}, "채널 사용자"), h("b", {}, app.members ? `${players.length}명` : "…")),
+          h("div", {}, h("small", {}, "계정 없는 명단"), h("b", {}, `${strangers}명`))),
+        linkNotice(app, () => screen.redraw()),
+        button("⚙ 티어 설정", editTiers, "wide")),
+      h("section", { class: "panel k-bulk" },
+        h("h3", {}, "이름 붙여넣어 티어 정하기"),
+        h("textarea", { rows: "8", placeholder: "닉네임을 한 줄에 하나씩\n(엑셀에서 복사해 붙여넣기)", value: bulkText, "data-keep": "roster-bulk", "aria-label": "여러 닉네임 입력",
+          oninput: (e) => { bulkText = e.target.value; } }),
+        h("label", { class: "k-field" }, h("span", {}, "정할 티어"), tierPick),
+        button("티어 정하기", addBulk, "wide")),
+      h("p", { class: "muted k-help" }, "채널 가입을 승인하면 미배정에 바로 나타납니다. 이름을 눌러 여러 명을 고른 뒤 옮기거나, 끌어다 놓으세요. ‘계정 없음’은 경기에 참가할 수 없습니다. ✎에서 계정을 연결합니다."));
+
+    const main = [
       h("div", { class: "k-toolbar" },
-        h("input", { type: "search", placeholder: "닉네임·이전 닉네임 검색", value: search, "data-keep": "roster-search", oninput: (e) => { search = e.target.value; screen.redraw(); } }),
-        h("label", { class: "k-check inline" }, h("input", { type: "checkbox", checked: showInactive, onchange: (e) => { showInactive = e.target.checked; screen.redraw(); } }), h("span", {}, "비활성 보기")),
-        h("span", { class: "k-grow" }),
-        h("span", { class: "k-chip" }, `전체 ${entries.length}명 · 계정 연결 ${entries.filter(([, p]) => p.uid).length}`),
-        button("⚙ 티어 설정", editTiers, "")),
-      tiers().length ? null : h("div", { class: "k-notice warn" }, "먼저 ‘티어 설정’에서 티어를 만들어 주세요. 티어 없이도 미배정에 이름을 등록할 수 있습니다."),
+        h("input", { type: "search", class: "k-grow", placeholder: "닉네임·이전 닉네임 검색", value: search, "data-keep": "roster-search", oninput: (e) => { search = e.target.value; screen.redraw(); } }),
+        h("label", { class: "k-check inline" }, h("input", { type: "checkbox", checked: showInactive, onchange: (e) => { showInactive = e.target.checked; screen.redraw(); } }), h("span", {}, "비활성 보기"))),
+      tiers().length ? null : h("div", { class: "k-notice warn" }, "먼저 ‘티어 설정’에서 티어를 만들어 주세요."),
       selected.size ? h("div", { class: "k-selectbar" },
         h("b", {}, `${selected.size}명 선택`), h("span", {}, "→ 옮기기:"),
         columns.map((c) => button(c.name, () => move([...selected], c.id), "small")),
         button("선택 해제", () => { selected.clear(); screen.redraw(); }, "ghost small")) : null,
-      h("div", { class: "k-columns" }, columns.map((column) => {
-        const all = entries.filter(([, p]) => tierOf(p) === column.id);
-        const shown = all.filter(([, p]) => !query || [p.name, ...(p.prev || [])].some((n) => normalizeName(n).includes(query)));
-        const key = column.id || "none";
-        const input = h("textarea", { rows: "1", placeholder: "닉네임 입력 후 Enter", "data-keep": `add-${key}`, "aria-label": `${column.name} 닉네임 추가`,
-          onkeydown: (e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
-            e.preventDefault();
-            const names = e.target.value.split(/[\n\t]/).filter((x) => x.trim());
-            if (!names.length) return;
-            e.target.value = "";
-            add(names, column.id);
-          },
-          onpaste: (e) => {
-            const text = e.clipboardData.getData("text/plain");
-            if (!/[\n\t]/.test(text.trim())) return;
-            e.preventDefault();
-            add(text.split(/[\r\n\t]+/).filter((x) => x.trim()), column.id);
-          } });
-        return h("section", { class: "k-column",
+      h("div", { class: "k-columns" }, columns.map((column, index) => {
+        const all = entries.filter((item) => item.tier === column.id);
+        const shown = all.filter((item) => !query || [item.name, ...item.prev].some((n) => normalizeName(n).includes(query)));
+        return h("section", { class: `k-column ${column.id ? `c${index % 6}` : "cn"}`,
           ondragover: (e) => e.preventDefault(),
           ondrop: (e) => {
             e.preventDefault();
-            const pid = e.dataTransfer.getData("text/plain");
-            if (app.roster[pid]) move(selected.has(pid) ? [...selected] : [pid], column.id);
+            const key = e.dataTransfer.getData("text/plain");
+            if (entries.some((item) => item.key === key)) move(selected.has(key) ? [...selected] : [key], column.id);
           } },
           h("header", {}, h("b", {}, column.name), h("span", { class: "k-chip" }, `${all.length}명`),
             h("small", {}, column.id ? `목표 ${num(column.goal)} · 사망 −${num(column.death)}` : "회차에서 점수 입력")),
-          h("div", { class: "k-names" }, shown.map(([pid, p]) => h("div", { class: `k-name ${selected.has(pid) ? "on" : ""} ${p.active === false ? "off" : ""}`, draggable: "true",
-            ondragstart: (e) => e.dataTransfer.setData("text/plain", pid) },
-            h("button", { type: "button", class: "pick", "aria-pressed": String(selected.has(pid)), onclick: () => { if (selected.has(pid)) selected.delete(pid); else selected.add(pid); screen.redraw(); } },
-              p.name, p.uid ? h("span", { title: "계정 연결됨" }, " 🔗") : null),
-            h("button", { type: "button", class: "edit", "aria-label": `${p.name} 정보 수정`, onclick: () => edit(pid) }, "✎")))),
-          input);
-      })),
-      h("p", { class: "muted k-help" }, "이름을 눌러 여러 명을 고른 뒤 옮기거나, 끌어다 놓으세요. 엑셀에서 복사한 여러 줄을 붙여넣으면 한 번에 등록됩니다. ✎에서 계정을 연결합니다.")
+          h("div", { class: "k-names" }, shown.map((item) => h("div", { class: `k-name ${selected.has(item.key) ? "on" : ""} ${item.off ? "off" : ""} ${item.member ? "" : "nolink"}`, draggable: "true",
+            ondragstart: (e) => e.dataTransfer.setData("text/plain", item.key) },
+            h("button", { type: "button", class: "pick", "aria-pressed": String(selected.has(item.key)), onclick: () => { if (selected.has(item.key)) selected.delete(item.key); else selected.add(item.key); screen.redraw(); } },
+              item.name, item.member ? null : h("small", {}, " 계정 없음")),
+            h("button", { type: "button", class: "edit", "aria-label": `${item.name} 정보 수정`, onclick: async () => { const ids = await resolve([item.key]); if (ids) edit(ids[0]); } }, "✎")))));
+      }))
     ];
+    return h("div", { class: "k-live k-roster-view" }, h("div", { class: "k-live-main" }, main), side);
   }
-
   const screen = liveView(root, render);
   return { update: screen.update, destroy: screen.destroy };
 }

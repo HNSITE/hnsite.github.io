@@ -78,6 +78,10 @@ export async function listMembers() {
     .filter((member) => ["approved", "active"].includes(member.status));
 }
 
+// 승인된 채널 사용자 목록(관리자 전용). 읽지 못하면 null.
+export const watchMembers = (next) => watchCol(collection(db, "channels", cid, "members"), (list, error) => next(error ? null
+  : list.map((item) => ({ ...item, uid: item.id })).filter((member) => ["approved", "active"].includes(member.status))));
+
 export async function readSheet(mid, tid, gen) {
   const snap = await getDoc(sheetRef(mid, tid, gen));
   return snap.exists() ? snap.data().r || {} : {};

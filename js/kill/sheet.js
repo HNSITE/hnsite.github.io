@@ -5,7 +5,7 @@ import {
   GROUP_LABEL, GROUP_SHORT, MODE_LABEL, botExceedsKills, computeStats, groupOfRound, hasPartialInput, mapCycle,
   newId, num, parseCheck, parseCount, rankTeams, roundScore, teamScore, visibleRows
 } from "./calc.js";
-import { askText, button, dateText, h, modal, rankTable, run, showConfirm, toast } from "./ui.js";
+import { askText, button, dateText, field, h, modal, rankTable, run, showConfirm, toast } from "./ui.js";
 
 const UNDO_LIMIT = 50;
 // 표에는 입력한 라운드와 여유 몇 줄만 펼친다. 나머지는 접어 두고 필요할 때 늘린다.
@@ -290,6 +290,7 @@ export function sheetView(app, root, { matchId, teamId }) {
         current.state === "surrendered" ? h("span", { class: "k-chip bad" }, "🏳 서렌") : null,
         score.reached ? h("span", { class: "k-chip good" }, "🎯 목표 달성") : null,
         statusNode()),
+      h("p", { class: "k-sheet-players" }, current.players.filter(Boolean).map((p) => h("span", {}, p.name, h("small", {}, p.tierName || "미배정")))),
       // 간편 입력에서는 긴 점수판 대신 한 줄 요약만 보여 준다.
       h("p", { class: "k-sheet-sub" }, h("b", {}, `${score.score} / ${score.target}점`), ` · ${score.reached ? "목표 달성" : `${score.remain}점 남음`} · ${mine?.rank ? `${mine.rank}위` : "순위 없음"}`, preview ? [" · ", preview.cloneNode(true)] : null)
     );
@@ -386,19 +387,30 @@ export function sheetView(app, root, { matchId, teamId }) {
   }
 
   function openAdjust() {
-    const kind = h("select", {}, h("option", { value: "bonus" }, "가점 (+)"), h("option", { value: "penalty" }, "패널티 (−)"));
+    // 가점인지 패널티인지는 큰 버튼 두 개로 고르게 해서 잘못 넣지 않게 한다.
+    const kind = { value: "bonus" };
+    const kinds = [["bonus", "+ 가점"], ["penalty", "− 패널티"]].map(([value, label]) => h("button", { type: "button", class: `k-kind ${value}`, "aria-pressed": String(value === kind.value),
+      onclick: () => { kind.value = value; kinds.forEach((el) => el.setAttribute("aria-pressed", String(el.classList.contains(value)))); } }, label));
     const amount = h("input", { type: "number", min: "1", step: "1", inputmode: "numeric", placeholder: "점수" });
-    const reason = h("input", { maxlength: "100", placeholder: "사유 (필수)" });
-    const list = (team().adj || []).map((item) => h("li", { class: item.active === false ? "muted" : "" },
-      `${item.kind === "bonus" ? "+" : "−"}${item.amount} · ${item.reason} · ${item.byName} ${dateText(item.at)}`,
-      item.active === false ? " (취소됨)" : button("취소", async (e) => {
+    const quick = [1, 5, 10, 20].map((n) => button(`${n}점`, () => { amount.value = n; }, "ghost small"));
+    const reason = h("input", { maxlength: "100", placeholder: "예: 지각, 미션 성공" });
+    const list = (team().adj || []).map((item) => h("li", { class: item.active === false ? "off" : "" },
+      h("b", { class: item.kind }, `${item.kind === "bonus" ? "+" : "−"}${item.amount}`),
+      h("div", {}, h("span", {}, item.reason), h("small", {}, `${item.byName} ${dateText(item.at)}${item.active === false ? " · 취소됨" : ""}`)),
+      item.active === false ? null : button("취소", async (e) => {
         e.target.disabled = true;
         await run(() => store.cancelAdjustment(matchId, teamId, item.id, team().name), "취소했습니다.");
         close();
       }, "ghost small")));
     const close = modal({
       title: `${team().name} 가점·패널티`,
-      body: [h("div", { class: "k-row" }, kind, amount), reason, list.length ? h("ul", { class: "k-list" }, list) : null],
+      body: [
+        h("div", { class: "k-kinds", role: "group", "aria-label": "종류" }, kinds),
+        h("div", { class: "k-amount" }, field("점수", amount), h("div", {}, quick)),
+        field("사유 (필수)", reason),
+        h("h4", {}, "지금까지 넣은 내역"),
+        list.length ? h("ul", { class: "k-adj" }, list) : h("p", { class: "k-empty" }, "아직 없습니다.")
+      ],
       actions: [{ label: "적용", run: async () => {
         const value = parseCount(amount.value);
         if (!value) { toast("1 이상의 정수를 입력해 주세요.", "error"); return false; }
@@ -825,7 +837,23 @@ export function sheetView(app, root, { matchId, teamId }) {
     const need = hasPartialInput(round, players);
     const sum = (field) => players.reduce((total, player, i) => total + (player ? num(round.p?.[i]?.[field]) : 0), 0);
 
-    bodyHost.replaceChildren(h("div", { class: "k-simple" },
+    // 컴퓨터에서는 왼쪽에 라운드 목록을 두어 지난 라운드를 보고 바로 고른다.
+    const used = Object.keys(current).map(Number).filter((no) => current[no]?.m || hasPartialInput(current[no], players));
+    const listed = Math.min(total, Math.max(20, Math.max(0, n, ...used) + 3));
+    const scrolled = bodyHost.querySelector(".k-round-list")?.scrollTop || 0;
+    const roundList = h("ol", { class: "k-round-list", "aria-label": "라운드 목록" }, Array.from({ length: listed }, (_, index) => {
+      const no = index + 1;
+      const item = current[no] || {};
+      const kind = groupOfRound(rules().rotation, no);
+      const partial = hasPartialInput(item, players);
+      return h("li", {}, h("button", {
+        type: "button", class: `${no === n ? "on" : ""} ${partial ? "need" : ""}`, "aria-current": no === n ? "true" : null, onclick: tap(() => go(no))
+      }, h("i", {}, no), h("span", { class: `k-group ${kind}` }, GROUP_SHORT[kind]),
+        h("b", {}, item.m ? mapName(item.m) : partial ? "맵 선택 필요" : "—"),
+        h("em", {}, item.m ? `${roundScore(item, players, rules(), kind).total}점` : "")));
+    }));
+
+    bodyHost.replaceChildren(h("div", { class: "k-simple-wrap" }, roundList, h("div", { class: "k-simple" },
       h("div", { class: "k-round-nav" },
         button("◀", tap(() => go(n - 1)), "ghost", { disabled: n <= 1, "aria-label": "이전 라운드" }),
         h("div", {}, h("b", {}, `${n}라운드`), h("span", { class: `k-group ${group}` }, GROUP_LABEL[group])),
@@ -863,7 +891,15 @@ export function sheetView(app, root, { matchId, teamId }) {
       score ? h("p", { class: "k-round-detail" }, `킬 ${score.kill} + 딜 ${score.damage} − 사망 ${score.death} + 치킨 ${score.chicken} − 봇 ${score.bot}`) : null,
       h("div", { class: "k-round-total" },
         h("div", {}, h("b", {}, `이 라운드 ${sum("k")}킬 · ${sum("d")}딜`), h("small", {}, score ? `${score.total}점` : "맵을 고르면 점수에 반영됩니다.")),
-        button("다음 라운드 ▶", tap(() => go(n + 1)), "primary", { disabled: n >= total }))));
+        button("다음 라운드 ▶", tap(() => go(n + 1)), "primary", { disabled: n >= total })))));
+    // 목록은 다시 그려도 보던 위치를 지키고, 고른 라운드가 가려지면 따라간다.
+    const list = bodyHost.querySelector(".k-round-list");
+    const chosen = list?.querySelector("button.on")?.parentElement;
+    if (list && chosen) {
+      list.scrollTop = scrolled;
+      if (chosen.offsetTop < list.scrollTop) list.scrollTop = chosen.offsetTop;
+      else if (chosen.offsetTop + chosen.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = chosen.offsetTop + chosen.offsetHeight - list.clientHeight;
+    }
   }
 
   /* ---------- 그리기 ---------- */

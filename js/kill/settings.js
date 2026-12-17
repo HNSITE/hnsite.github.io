@@ -75,16 +75,14 @@ export function settingsView(app, root) {
     const save = button("기본 규칙 저장", async () => {
       if (await run(() => store.saveSettings({ rules }), "저장했습니다.")) { dirty = false; store.log("채널 기본 규칙 변경"); screen.redraw(); }
     }, "primary", { disabled: !dirty });
-    return [
-      h("div", { class: "k-settings-grid" },
-        h("section", { class: "panel" },
-          h("h3", {}, "회차 기본 규칙"),
-          h("p", { class: "muted" }, "새 회차를 만들 때 복사됩니다. 이미 만든 회차는 바뀌지 않습니다."),
-          rulesForm(rules, () => { dirty = true; save.disabled = false; }),
-          h("div", { class: "k-foot" }, save)),
-        h("div", {}, mapsPanel(), boardPanel(),
-          h("div", { class: "k-foot" }, button("활동 기록 보기", showLogs, "ghost"))))
-    ];
+    // 위: 기본 규칙 두 묶음과 저장, 아래: 맵 목록과 방송 화면.
+    return h("div", { class: "k-settings-page" },
+      h("div", { class: "k-section-head" },
+        h("div", {}, h("h3", {}, "회차 기본 규칙"), h("p", { class: "muted" }, "새 회차를 만들 때 복사됩니다. 이미 만든 회차는 바뀌지 않습니다.")),
+        save),
+      rulesForm(rules, () => { dirty = true; save.disabled = false; }),
+      h("div", { class: "k-settings-grid" }, mapsPanel(), boardPanel()),
+      h("div", { class: "k-foot" }, button("활동 기록 보기", showLogs, "ghost")));
   }
 
   const screen = liveView(root, render);
