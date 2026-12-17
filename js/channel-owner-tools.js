@@ -431,7 +431,7 @@ async function saveChannelSettings(event) {
           name: checked.name,
           nameKey: checked.key,
           photoURL: newPhotoURL,
-          ownerName: currentProfile.name || currentUser.email || "소유자",
+          ownerName: "",
           updatedAt: serverTimestamp()
         });
       }
