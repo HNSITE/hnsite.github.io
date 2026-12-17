@@ -1,20 +1,14 @@
-import { db, storage } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import {
   doc,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
-import {
-  deleteObject,
-  getDownloadURL,
-  ref as storageRef,
-  uploadBytes
-} from "https://www.gstatic.com/firebasejs/12.16.0/firebase-storage.js";
 import { firebaseErrorMessage } from "./error-messages.js";
 import { isDeveloper } from "./channel-context.js";
 import { updateTopbarChannel } from "./topbar-menu.js";
 import {
-  CHANNEL_PROFILE_IMAGE_POLICY,
+  blobToDataUrl,
   compressChannelProfileImage
 } from "./image-policy.js";
 import {
@@ -192,7 +186,7 @@ function ensureSettingsModal() {
             <div class="channel-profile-photo-controls">
               <label class="secondary channel-profile-photo-select" for="channelOwnerPhotoInput">사진 선택</label>
               <input id="channelOwnerPhotoInput" class="visually-hidden" type="file" accept="image/*" />
-              <small id="channelOwnerPhotoStatus" class="muted">가운데 기준 정사각형으로 자동 조정되며 최대 1MB로 압축됩니다.</small>
+              <small id="channelOwnerPhotoStatus" class="muted">가운데 기준 정사각형으로 자동 조정되며 작게 압축해 저장합니다.</small>
             </div>
           </div>
         </div>
@@ -236,7 +230,7 @@ function openSettingsModal() {
   checkedChannelNameKey = key;
   resetSelectedProfileImage();
   modal.querySelector("#channelOwnerPhotoInput").value = "";
-  modal.querySelector("#channelOwnerPhotoStatus").textContent = "가운데 기준 정사각형으로 자동 조정되며 최대 1MB로 압축됩니다.";
+  modal.querySelector("#channelOwnerPhotoStatus").textContent = "가운데 기준 정사각형으로 자동 조정되며 작게 압축해 저장합니다.";
   modal.querySelector("#channelOwnerName").value = name;
   modal.querySelector("#channelOwnerShareLink").value = buildChannelShareUrl(name);
   renderProfilePreview(currentContext.channel.photoURL || "");
@@ -277,7 +271,7 @@ async function handleProfilePhotoSelection(event) {
 
   if (!file) {
     renderProfilePreview(currentContext.channel.photoURL || "");
-    status.textContent = "가운데 기준 정사각형으로 자동 조정되며 최대 1MB로 압축됩니다.";
+    status.textContent = "가운데 기준 정사각형으로 자동 조정되며 작게 압축해 저장합니다.";
     return;
   }
 
@@ -339,22 +333,6 @@ async function checkChannelName() {
   }
 }
 
-function createProfileStoragePath() {
-  const random = globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
-  return `channels/${currentContext.channelId}/profile/${currentUser.uid}/${Date.now()}-${random}.webp`;
-}
-
-async function safelyDeleteProfileObject(path) {
-  if (!path || !path.startsWith(`channels/${currentContext.channelId}/profile/`)) return;
-  try {
-    await deleteObject(storageRef(storage, path));
-  } catch (error) {
-    if (error?.code !== "storage/object-not-found") {
-      console.warn("이전 채널 프로필 사진 정리 실패", error);
-    }
-  }
-}
-
 async function saveChannelSettings(event) {
   event.preventDefault();
   if (!isOwner()) return;
@@ -380,9 +358,8 @@ async function saveChannelSettings(event) {
   save.disabled = true;
   save.textContent = "저장 중...";
 
-  let newPhotoPath = "";
+  let photoChanged = false;
   let newPhotoURL = currentContext.channel.photoURL || "";
-  const oldPhotoPath = currentContext.channel.photoStoragePath || "";
 
   try {
     const nameChanged = checked.key !== oldKey;
@@ -394,14 +371,8 @@ async function saveChannelSettings(event) {
     }
 
     if (selectedProfileBlob) {
-      save.textContent = "사진 업로드 중...";
-      newPhotoPath = createProfileStoragePath();
-      const newPhotoRef = storageRef(storage, newPhotoPath);
-      await uploadBytes(newPhotoRef, selectedProfileBlob, {
-        contentType: CHANNEL_PROFILE_IMAGE_POLICY.outputType,
-        cacheControl: "public,max-age=31536000,immutable"
-      });
-      newPhotoURL = await getDownloadURL(newPhotoRef);
+      newPhotoURL = await blobToDataUrl(selectedProfileBlob);
+      photoChanged = true;
     }
 
     save.textContent = "정보 저장 중...";
@@ -451,7 +422,7 @@ async function saveChannelSettings(event) {
         photoURL: newPhotoURL,
         updatedAt: serverTimestamp()
       };
-      if (newPhotoPath) channelUpdate.photoStoragePath = newPhotoPath;
+      if (photoChanged) channelUpdate.photoStoragePath = "";
 
       transaction.update(channelRef, channelUpdate);
 
@@ -476,14 +447,10 @@ async function saveChannelSettings(event) {
       }
     });
 
-    if (newPhotoPath && oldPhotoPath && oldPhotoPath !== newPhotoPath) {
-      await safelyDeleteProfileObject(oldPhotoPath);
-    }
-
     currentContext.channel.name = checked.name;
     currentContext.channel.nameKey = checked.key;
     currentContext.channel.photoURL = newPhotoURL;
-    if (newPhotoPath) currentContext.channel.photoStoragePath = newPhotoPath;
+    if (photoChanged) currentContext.channel.photoStoragePath = "";
     checkedChannelNameKey = checked.key;
 
     const legacyChannelName = document.getElementById("currentChannelName");
@@ -514,13 +481,12 @@ async function saveChannelSettings(event) {
     renderProfilePreview(newPhotoURL);
     resetSelectedProfileImage();
     modal.querySelector("#channelOwnerPhotoInput").value = "";
-    modal.querySelector("#channelOwnerPhotoStatus").textContent = newPhotoPath
+    modal.querySelector("#channelOwnerPhotoStatus").textContent = photoChanged
       ? "채널 프로필 사진이 저장되었습니다."
       : "현재 채널 프로필 사진입니다.";
     message.textContent = "채널 정보를 변경했습니다.";
     message.classList.add("success");
   } catch (error) {
-    if (newPhotoPath) await safelyDeleteProfileObject(newPhotoPath);
     console.error("채널 정보 변경 실패", error);
     message.textContent = error.message === "NAME_TAKEN"
       ? "이미 사용 중인 채널 이름입니다. 다시 중복확인해주세요."

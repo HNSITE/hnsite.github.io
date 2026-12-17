@@ -110,5 +110,9 @@ export async function resolveChannelByName(name) {
 
 export function buildChannelShareUrl(channelName) {
   const name = String(channelName || "").trim();
-  return `${location.origin}/?channel=${name}`;
+  // 한글은 읽을 수 있게 두고, 링크가 끊기거나 값이 달라지는 문자만 인코딩한다.
+  const query = name
+    .replace(/[\s%&#+]/g, (char) => encodeURIComponent(char))
+    .replace(/\.$/, "%2E");
+  return `${location.origin}/?channel=${query}`;
 }

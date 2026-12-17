@@ -1,7 +1,6 @@
 import {
   auth,
-  db,
-  storage
+  db
 } from "./firebase-config.js";
 
 import {
@@ -23,12 +22,6 @@ import {
   updateDoc,
   where
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
-
-import {
-  getDownloadURL,
-  listAll,
-  ref as storageRef
-} from "https://www.gstatic.com/firebasejs/12.16.0/firebase-storage.js";
 
 import {
   isDeveloper,
@@ -516,6 +509,7 @@ function makeFavoriteButton(channelId, channelName = "채널") {
     if (!currentUser || button.disabled) return;
 
     button.disabled = true;
+    setMessage("");
 
     try {
       if (isFavoriteChannel(channelId)) {
@@ -1496,8 +1490,6 @@ function renderDirectoryChannels() {
   channelList.innerHTML =
     "";
 
-  setMessage("");
-
 
   const developer =
     isDeveloper(
@@ -2061,6 +2053,7 @@ channelSearch
         1;
 
 
+      setMessage("");
       renderDirectoryChannels();
     }
   );
@@ -2081,6 +2074,7 @@ channelPrevButton
       channelPage -= 1;
 
 
+      setMessage("");
       renderDirectoryChannels();
     }
   );
@@ -2094,6 +2088,7 @@ channelNextButton
       channelPage += 1;
 
 
+      setMessage("");
       renderDirectoryChannels();
     }
   );
@@ -2449,51 +2444,6 @@ createChannelModal
 
 
 /* =========================================================
-   채널 대표사진
-========================================================= */
-
-async function getRandomChannelPhoto() {
-
-  const result =
-    await listAll(
-      storageRef(
-        storage,
-        "channel-defaults"
-      )
-    );
-
-
-  const images =
-    result.items.filter(
-      (item) =>
-        /\.(jpg|jpeg|png|webp)$/i
-          .test(
-            item.name
-          )
-    );
-
-
-  if (!images.length) {
-    return "";
-  }
-
-
-  const random =
-    images[
-      Math.floor(
-        Math.random() *
-        images.length
-      )
-    ];
-
-
-  return await getDownloadURL(
-    random
-  );
-}
-
-
-/* =========================================================
    실제 채널 생성
 ========================================================= */
 
@@ -2620,22 +2570,9 @@ async function createChannel(
     const nameKey =
       nameAvailability.key;
 
-    let photoURL =
+    // 새 채널은 사진 없이 만들고, 소유자가 채널 설정에서 올립니다.
+    const photoURL =
       "";
-
-
-    try {
-
-      photoURL =
-        await getRandomChannelPhoto();
-
-    } catch (error) {
-
-      console.warn(
-        "기본 대표사진 선택 실패",
-        error
-      );
-    }
 
 
     const channelRef =
@@ -2738,10 +2675,6 @@ async function createChannel(
             photoURL,
 
             ownerUid,
-
-            ownerEmail:
-              owner.email ||
-              "",
 
             createdBy:
               currentUser.uid,
@@ -3768,6 +3701,37 @@ document.addEventListener(
     ) {
 
       closeChannelRequestsModal();
+    }
+  }
+);
+
+
+/* =========================================================
+   '전체 채널 관리'에서 저장하면 목록 다시 불러오기
+========================================================= */
+
+window.addEventListener(
+  "hnsite:channel-saved",
+  async () => {
+
+    if (!currentUser || !isDeveloper(currentProfile)) {
+      return;
+    }
+
+
+    try {
+      await loadMemberships();
+      await loadDirectoryChannels();
+      renderMembershipSections();
+      renderDirectoryChannels();
+    } catch (error) {
+      console.error("채널 목록 갱신 실패", error);
+      setMessage(
+        firebaseErrorMessage(
+          error,
+          "채널 목록을 갱신하지 못했습니다. 새로고침해주세요."
+        )
+      );
     }
   }
 );

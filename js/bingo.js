@@ -1,4 +1,4 @@
-import { auth, db, storage } from "./firebase-config.js";
+import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 import {
   addDoc,
@@ -15,8 +15,7 @@ import {
   where,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
-import { deleteObject, ref as storageRef, uploadBytes } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-storage.js";
-import { BINGO_IMAGE_POLICY, compressBingoImage } from "./image-policy.js";
+import { blobToDataUrl, compressBingoImage } from "./image-policy.js";
 import { initChannelMemberApproval } from "./channel-members.js";
 import { initDeveloperChannelTools } from "./developer-channel-tools.js";
 import { initChannelOwnerTools } from "./channel-owner-tools.js";
@@ -568,14 +567,15 @@ async function createRoom(event) {
   const newBoardRef = boardRef(newRoomRef.id);
   let ownerSlot = null;
   let newSlotRef = null;
-  const imageRef = storageRef(storage, `channels/${currentContext.channelId}/bingoImages/${newRoomRef.id}/${BINGO_IMAGE_POLICY.fixedFileName}`);
-  let compressedImage = null;
+  const imageRef = doc(db, "channels", currentContext.channelId, "bingoImages", newRoomRef.id);
+  let imageDataUrl = "";
   let roomCreated = false;
   try {
     if (imageFile) {
       createRoomButton.textContent = "사진 압축 중...";
       imageUploadStatus.textContent = "사진을 자동으로 압축하고 있습니다...";
-      compressedImage = await compressBingoImage(imageFile);
+      const compressedImage = await compressBingoImage(imageFile);
+      imageDataUrl = await blobToDataUrl(compressedImage);
       imageUploadStatus.textContent = `압축 완료: ${formatBytes(compressedImage.size)}`;
     }
     createRoomButton.textContent = "방 생성 중...";
@@ -589,17 +589,17 @@ async function createRoom(event) {
       transaction.set(newSlotRef, { ownerUid: currentUser.uid, roomId: newRoomRef.id, slot: ownerSlot, createdAt: serverTimestamp() });
       transaction.set(newRoomRef, { name, ownerUid: currentUser.uid, ownerName: currentProfile.name || currentUser.displayName || currentUser.email || "방장", ownerSlot, size, boardType, alphabetMode, participantUids, status: "active", closedAt: null, closedByUid: "", autoCloseAt, inviteEnabled: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
       transaction.set(newBoardRef, { checkedCells: {}, imagePath: "", chickenCount: 0, cellValues, lastAction: null, updatedAt: serverTimestamp() });
+      if (imageDataUrl) transaction.set(imageRef, { dataUrl: imageDataUrl, createdAt: serverTimestamp() });
     });
     roomCreated = true;
-    if (compressedImage) await uploadBytes(imageRef, compressedImage, { contentType: BINGO_IMAGE_POLICY.outputType, cacheControl: "private,max-age=3600" });
     await writeRoomAudit(cloneSourceRoomId ? "room_clone" : "room_create", { id: newRoomRef.id, name }, cloneSourceRoomId ? `원본 방 ${cloneSourceRoomId}` : `${boardTypeLabel({ boardType })} ${size}×${size}`);
     openRoom(newRoomRef.id);
   } catch (error) {
     console.error(error);
     if (roomCreated) {
-      try { if (compressedImage) await deleteObject(imageRef); } catch (_) {}
       try {
         const cleanupBatch = writeBatch(db);
+        if (imageDataUrl) cleanupBatch.delete(imageRef);
         cleanupBatch.delete(newBoardRef);
         cleanupBatch.delete(newRoomRef);
         if (newSlotRef) cleanupBatch.delete(newSlotRef);

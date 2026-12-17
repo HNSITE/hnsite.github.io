@@ -208,7 +208,7 @@ export async function loadPlatformProfile(
    * Google 로그인 성공 후 users/{uid}가 존재하면
    * 채널 선택 화면 사용 가능.
    */
-  return {
+  const platformProfile = {
     uid:
       user.uid,
 
@@ -219,6 +219,44 @@ export async function loadPlatformProfile(
         profile
       )
   };
+
+
+  keepProfileNameCurrent(
+    platformProfile
+  );
+
+  return platformProfile;
+}
+
+
+/*
+ * 보안 규칙은 기록에 남는 이름이 users/{uid}.name과 같은지 검사한다.
+ * 다른 탭이나 기기에서 사용자명을 바꿔도 따라가도록 이름만 갱신한다.
+ */
+function keepProfileNameCurrent(
+  profile
+) {
+  onSnapshot(
+    doc(
+      db,
+      "users",
+      profile.uid
+    ),
+
+    (snapshot) => {
+      const name =
+        snapshot.data()?.name;
+
+      if (name) {
+        profile.name = name;
+      }
+    },
+
+    (error) => console.warn(
+      "사용자명 갱신 감시 실패",
+      error
+    )
+  );
 }
 
 

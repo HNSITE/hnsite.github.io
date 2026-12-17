@@ -1,4 +1,4 @@
-import { db, storage } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import {
   collection,
   doc,
@@ -13,11 +13,6 @@ import {
   where,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
-import {
-  getDownloadURL,
-  listAll,
-  ref as storageRef
-} from "https://www.gstatic.com/firebasejs/12.16.0/firebase-storage.js";
 import { isDeveloper, setCurrentChannelId } from "./channel-context.js";
 import { updateTopbarChannel } from "./topbar-menu.js";
 import { firebaseErrorMessage } from "./error-messages.js";
@@ -380,14 +375,6 @@ function closeCreateModal() {
   selectedRequestUid = "";
 }
 
-async function getRandomChannelPhoto() {
-  const result = await listAll(storageRef(storage, "channel-defaults"));
-  const images = result.items.filter((item) => /\.(jpg|jpeg|png|webp)$/i.test(item.name));
-  if (!images.length) return "";
-  const random = images[Math.floor(Math.random() * images.length)];
-  return getDownloadURL(random);
-}
-
 async function createChannel(event) {
   event.preventDefault();
   if (!isDeveloper(currentProfile) || !currentUser) return;
@@ -429,12 +416,8 @@ async function createChannel(event) {
     if (!nameAvailability.available) throw new Error("CHANNEL_NAME_TAKEN");
     const nameKey = nameAvailability.key;
 
-    let photoURL = "";
-    try {
-      photoURL = await getRandomChannelPhoto();
-    } catch (error) {
-      console.warn("기본 대표사진 선택 실패", error);
-    }
+    // 새 채널은 사진 없이 만들고, 소유자가 채널 설정에서 올립니다.
+    const photoURL = "";
 
     const channelRef = doc(collection(db, "channels"));
     const memberRef = doc(db, "channels", channelRef.id, "members", ownerUid);
@@ -459,7 +442,6 @@ async function createChannel(event) {
         nameKey,
         photoURL,
         ownerUid,
-        ownerEmail: owner.email || "",
         createdBy: currentUser.uid,
         status: "active",
         subscriptionStatus: "beta",
@@ -992,6 +974,9 @@ async function saveManagedChannel(channel, card) {
         transaction.delete(oldNameRef);
       }
     });
+
+    // 뒤에 있는 채널 목록이 새로고침 없이 갱신되도록 알린다.
+    window.dispatchEvent(new CustomEvent("hnsite:channel-saved", { detail: { channelId: channel.id } }));
 
     await updateMemberAccesses(channel.id, status, bingoEnabled, killEnabled);
 

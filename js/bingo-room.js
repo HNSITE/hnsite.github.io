@@ -1,4 +1,4 @@
-import { auth, db, storage } from "./firebase-config.js";
+import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 import {
   addDoc,
@@ -14,7 +14,6 @@ import {
   updateDoc,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
-import { deleteObject, getDownloadURL, ref as storageRef } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-storage.js";
 import { firebaseErrorMessage } from "./error-messages.js";
 import { initChannelMemberApproval } from "./channel-members.js";
 import { initDeveloperChannelTools } from "./developer-channel-tools.js";
@@ -135,13 +134,19 @@ async function loadRoomAndBoard() {
   const boardSnap = await getDoc(boardRef());
   if (!boardSnap.exists()) throw new Error("빙고판 정보를 찾을 수 없습니다.");
   boardData = boardSnap.data();
-  boardImageRef = storageRef(storage, `channels/${currentContext.channelId}/bingoImages/${roomId}/board.webp`);
+  boardImageRef = doc(db, "channels", currentContext.channelId, "bingoImages", roomId);
 }
 
 async function loadBoardImage() {
   boardImageUrl = "";
-  try { boardImageUrl = await getDownloadURL(boardImageRef); }
-  catch (error) { if (error?.code !== "storage/object-not-found") { console.error(error); setMessage(firebaseErrorMessage(error, "빙고 사진을 불러오지 못했습니다.")); } }
+  try {
+    const snap = await getDoc(boardImageRef);
+    if (!snap.exists()) return;
+    // 긴 data URL을 칸마다 style에 넣지 않도록 짧은 blob URL로 바꿉니다.
+    const blob = await (await fetch(snap.data().dataUrl)).blob();
+    boardImageUrl = URL.createObjectURL(blob);
+  }
+  catch (error) { console.error(error); setMessage(firebaseErrorMessage(error, "빙고 사진을 불러오지 못했습니다.")); }
 }
 
 function roomBoardTypeLabel() { return roomData?.boardType === "alphabet" ? "알파벳 빙고" : roomData?.boardType === "text" ? "자유 텍스트 빙고" : "숫자 빙고"; }
@@ -536,6 +541,15 @@ async function transferOwner(targetUser) {
   if (!await showConfirm(`${targetUser.name || targetUser.email}님에게 방장을 위임할까요?`, { title: "방장 위임", confirmText: "위임" })) return;
 
   try {
+    // 보안 규칙은 새 방장 이름이 채널 멤버 문서의 이름과 같은지 검사한다.
+    let targetName = targetUser.name || targetUser.email || "방장";
+    try {
+      const memberSnap = await getDoc(doc(db, "channels", currentContext.channelId, "members", targetUser.uid));
+      targetName = memberSnap.data()?.name || targetName;
+    } catch (error) {
+      console.warn("새 방장 이름 확인 생략", error);
+    }
+
     await runTransaction(db, async (transaction) => {
       const roomSnap = await transaction.get(roomRef());
       if (!roomSnap.exists()) throw new Error("TRANSFER_STATE_CHANGED");
@@ -565,7 +579,7 @@ async function transferOwner(targetUser) {
       if (currentSlot) transaction.delete(slotRef(currentUser.uid, currentSlot));
       transaction.update(roomRef(), {
         ownerUid: targetUser.uid,
-        ownerName: targetUser.name || targetUser.email || "방장",
+        ownerName: targetName,
         ownerSlot: targetSlot,
         participantUids: nextParticipants,
         updatedAt: serverTimestamp()
@@ -647,6 +661,8 @@ async function deleteRoom() {
     await deleteSubcollection(presenceRef());
 
     const batch=writeBatch(db);
+    // 규칙이 방 정보를 확인하므로 사진은 방과 같은 batch에서 지웁니다.
+    batch.delete(boardImageRef);
     batch.delete(boardRef());
     batch.delete(roomRef());
     const inviteKey = uniqueNameKey(roomData?.name || "");
@@ -657,7 +673,6 @@ async function deleteRoom() {
     await batch.commit();
 
     await writeRoomAudit("room_delete",isClosedRoom()?"보관 기록 삭제":"빙고방 삭제");
-    try { await deleteObject(boardImageRef); } catch (error) { if (error?.code!=="storage/object-not-found") console.warn("빙고 사진 정리 실패", error); }
 
     sessionStorage.removeItem(currentRoomStorageKey(currentContext.channelId));
     sessionStorage.removeItem(archiveRoomStorageKey(currentContext.channelId));
