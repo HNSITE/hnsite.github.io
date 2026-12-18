@@ -123,6 +123,13 @@ body[data-feature="kill"] .k-past{display:flex;flex-direction:column;align-items
 .k-item{display:grid;grid-template-columns:minmax(120px,1fr) 2fr auto;gap:10px;align-items:center;width:100%;margin:6px 0;padding:12px 14px;text-align:left;background:var(--k-soft);color:var(--k-text);border-radius:12px;font-weight:400;font-size:14px}
 .k-item b{font-weight:850}
 .k-item em{font-style:normal;color:var(--k-muted);font-size:12px}
+
+/* 목록 줄 오른쪽의 바로 삭제 버튼 */
+.k-item-row,.k-past-row{display:flex;align-items:stretch;gap:8px;margin:6px 0}
+body[data-feature="kill"] .k-item-row>.k-item,body[data-feature="kill"] .k-past-row>.k-past{flex:1;width:auto;min-width:0;margin:0}
+body[data-feature="kill"] .k-row-delete{flex:none;box-sizing:border-box;min-width:58px;min-height:40px;margin:0;padding:0 14px;border:1px solid var(--k-line);border-radius:12px;background:var(--k-card);color:var(--k-bad);font-size:13px;font-weight:700;box-shadow:none;transform:none;cursor:pointer}
+body[data-feature="kill"] .k-row-delete:hover{border-color:var(--k-bad);background:var(--k-bad-bg)}
+body[data-feature="kill"] .k-row-delete:focus-visible{outline:2px solid var(--k-bad);outline-offset:2px}
 .k-guide li{margin:8px 0}
 
 /* 표 */
