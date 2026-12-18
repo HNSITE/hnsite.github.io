@@ -597,14 +597,15 @@ export function setupView(app, root, { matchId }) {
   function pointsPanel(people) {
     const untiered = d.candidates.filter((pid) => people[pid] && !people[pid].tierId && !people[pid].missing);
     if (!untiered.length) return null;
-    const point = (pid, key, label) => h("input", {
-      type: "number", min: "0", inputmode: "numeric", placeholder: label, value: people[pid][key] ?? "", "data-keep": `${pid}-${key}`, "aria-label": `${people[pid].name} ${label}`,
+    // 칸 앞에 이름표를 붙여 어느 쪽이 목표이고 사망인지 바로 알아보게 한다.
+    const point = (pid, key, label) => h("label", { class: "k-point" }, h("span", {}, label), h("input", {
+      type: "number", min: "0", inputmode: "numeric", value: people[pid][key] ?? "", "data-keep": `${pid}-${key}`, "aria-label": `${people[pid].name} ${key === "goal" ? "목표 점수" : "사망 감점"}`,
       onchange: (e) => {
         const value = parseCount(e.target.value);
         d.manual[pid] = { ...d.manual[pid], [key]: Number.isNaN(value) ? null : value };
         change();
       }
-    });
+    }));
     const assign = (pid) => h("select", { "aria-label": `${people[pid].name} 티어 정하기`, onchange: async (e) => {
       const tier = e.target.value;
       if (!await run(() => store.saveRoster({ [pid]: { tier } }))) return;
@@ -615,7 +616,7 @@ export function setupView(app, root, { matchId }) {
     return h("section", { class: "panel k-untiered" },
       h("h4", {}, `티어가 없는 ${untiered.length}명`),
       h("div", { class: "k-untiered-list" }, untiered.map((pid) => h("div", {},
-        h("b", {}, people[pid].name), assign(pid), d.rules.scoreOnly ? null : point(pid, "goal", "목표"), point(pid, "death", "사망")))));
+        h("b", {}, people[pid].name), assign(pid), d.rules.scoreOnly ? null : point(pid, "goal", "목표"), point(pid, "death", "사망 −")))));
   }
 
   function boardPanel(people, spots) {
