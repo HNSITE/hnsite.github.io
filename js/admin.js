@@ -1,4 +1,4 @@
-// 플랫폼 관리(개발자 전용): 채널 · 신청 · 개발자를 한 화면에서 일하듯 다룬다.
+// 플랫폼 관리(개발자 전용): 채널 · 신청 · 관리자(역할)를 한 화면에서 일하듯 다룬다.
 // 팝업 없이 표 + 오른쪽 상세 패널로 처리한다. 쓰기 작업은 admin-actions.js에 있다.
 
 import { auth } from "./firebase-config.js";
@@ -12,10 +12,11 @@ import { validateChannelName } from "./name-registry.js";
 import { STATUS_LABEL, STATUS_LIST, planInfo, planText } from "./plan.js";
 import * as act from "./admin-actions.js";
 
-const SECTIONS = [["channels", "채널"], ["requests", "신청"], ["developers", "개발자"]];
+const SECTIONS = [["channels", "채널"], ["requests", "신청"], ["developers", "관리자"]];
 const PERIODS = [["+14일", { days: 14 }], ["+1개월", { months: 1 }], ["+3개월", { months: 3 }], ["+6개월", { months: 6 }], ["+1년", { months: 12 }]];
 const DEFAULT_PERIOD = { trial: { days: 14 }, active: { months: 1 } };
 const SOON_DAYS = 7;
+const DESC_FIRST = ["members", "activity", "created"];   // 처음 누르면 큰 값이 위로
 
 const state = {
   user: null,
@@ -30,8 +31,11 @@ const state = {
   grade: "all",
   flag: "",
   search: "",
-  sort: { key: "name", dir: 1 },
-  selected: null,          // 채널 id | "new" | null
+  sort: { key: "urgent", dir: 1 },
+  stats: new Map(),        // 채널 id → { members, activity }  (표에 쓰는 값)
+  detail: new Map(),       // 채널 id → { members, pending, bingo, kill }  (상세 패널에 쓰는 값)
+  statsBusy: false,
+  selected: null,         // 채널 id | "new" | null
   approve: false,          // 신청 목록에서 승인으로 들어왔는가
   newOwner: "",
   newRequest: ""
@@ -106,6 +110,35 @@ const isSoon = (plan) => !plan.free && !plan.expired && plan.daysLeft !== null &
 
 function gradeTag(plan) {
   return h("span", { class: `adm-g ${plan.status}` }, plan.label);
+}
+
+function agoText(ms) {
+  const days = Math.round((startOfToday() - new Date(ms).setHours(0, 0, 0, 0)) / 86400000);
+  if (days <= 0) return "오늘";
+  if (days === 1) return "어제";
+  if (days < 7) return `${days}일 전`;
+  if (days < 30) return `${Math.floor(days / 7)}주 전`;
+  if (days < 365) return `${Math.floor(days / 30)}개월 전`;
+  return `${Math.floor(days / 365)}년 전`;
+}
+
+const createdMs = (channel) => channel.createdAt?.toMillis?.() || 0;
+const numText = (value) => (value === null || value === undefined ? "—" : String(value));
+
+// 마지막 활동: null 알 수 없음, 0 한 번도 없음
+function activityText(ms) {
+  if (ms === null || ms === undefined) return "—";
+  return ms ? agoText(ms) : "없음";
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("복사했습니다.");
+  } catch (error) {
+    console.error("복사 실패", error);
+    toast("복사하지 못했습니다.", true);
+  }
 }
 
 /* ---------- 이동 · 변경 확인 ---------- */
@@ -183,19 +216,42 @@ function matches(channel) {
 
 const GRADE_RANK = { active: 0, trial: 1, beta: 2, free: 3, expired: 4 };
 
+// 급한 순: 유료 신청 > 만료 > 곧 만료 > 비활성 > 나머지 (곧 만료는 가까운 날짜가 먼저)
+function urgency(channel) {
+  const f = flagsOf(channel);
+  if (f.ask) return 0;
+  if (f.expired) return 1;
+  if (f.soon) return 2;
+  if (f.suspended) return 3;
+  return 4;
+}
+
+const byChannelName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ko");
+
+// 값을 아직 모르는(null) 채널은 정렬 방향과 상관없이 맨 아래로 보낸다.
+function compareValue(a, b, dir) {
+  const unknownA = a === null || a === undefined;
+  const unknownB = b === null || b === undefined;
+  if (unknownA || unknownB) return unknownA === unknownB ? 0 : unknownA ? 1 : -1;
+  return a === b ? 0 : (a < b ? -1 : 1) * dir;
+}
+
 function compare(a, b) {
   const { key, dir } = state.sort;
   const pa = planInfo(a);
   const pb = planInfo(b);
   let diff = 0;
-  if (key === "grade") diff = GRADE_RANK[pa.status] - GRADE_RANK[pb.status];
-  else if (key === "ends") {
-    const ea = pa.endsAt ?? Infinity;
-    const eb = pb.endsAt ?? Infinity;
-    diff = ea === eb ? 0 : ea < eb ? -1 : 1;
+  if (key === "urgent") {
+    diff = urgency(a) - urgency(b);
+    if (!diff && urgency(a) === 2) diff = (pa.endsAt ?? Infinity) - (pb.endsAt ?? Infinity);
+    return diff || byChannelName(a, b);
   }
-  if (diff) return diff * dir;
-  return String(a.name || "").localeCompare(String(b.name || ""), "ko") * dir;
+  if (key === "grade") diff = (GRADE_RANK[pa.status] - GRADE_RANK[pb.status]) * dir;
+  else if (key === "ends") diff = compareValue(pa.endsAt, pb.endsAt, dir);
+  else if (key === "members") diff = compareValue(state.stats.get(a.id)?.members, state.stats.get(b.id)?.members, dir);
+  else if (key === "activity") diff = compareValue(state.stats.get(a.id)?.activity, state.stats.get(b.id)?.activity, dir);
+  else if (key === "created") diff = compareValue(createdMs(a) || null, createdMs(b) || null, dir);
+  return diff || byChannelName(a, b) * (key === "name" ? dir : 1);
 }
 
 function drawStats() {
@@ -231,7 +287,7 @@ function sortHead(key, label, cls = "") {
       type: "button",
       class: "adm-sort",
       onclick: () => {
-        state.sort = { key, dir: on ? -state.sort.dir : 1 };
+        state.sort = { key, dir: on ? -state.sort.dir : DESC_FIRST.includes(key) ? -1 : 1 };
         drawTable();
       }
     }, label, h("i", {}, on ? (state.sort.dir > 0 ? "▲" : "▼") : "")));
@@ -242,18 +298,24 @@ function drawTable() {
   const rows = state.channels.filter(matches).sort(compare);
   ui.count.textContent = `${rows.length} / ${state.channels.length}`;
 
+  ui.urgent?.setAttribute("aria-pressed", String(state.sort.key === "urgent"));
+
   const head = h("thead", {}, h("tr", {},
     sortHead("name", "채널"),
-    h("th", {}, "소유자"),
-    h("th", { class: "opt" }, "기능"),
+    h("th", { class: "opt" }, "소유자"),
+    sortHead("members", "멤버", "r"),
+    sortHead("activity", "최근 활동"),
     sortHead("grade", "등급"),
-    sortHead("ends", "만료일"),
-    h("th", { class: "opt" }, "남은 기간")));
+    sortHead("ends", "만료"),
+    h("th", { class: "opt" }, "기능"),
+    sortHead("created", "생성일", "opt")));
 
   const body = h("tbody", {}, rows.length
     ? rows.map((channel) => {
       const f = flagsOf(channel);
+      const stat = state.stats.get(channel.id);
       const features = [channel.bingoEnabled === true ? "빙고" : "", channel.killEnabled === true ? "킬내기" : ""].filter(Boolean).join(" · ") || "—";
+      const left = remainText(f.plan);
       const open = () => select(channel.id);
       return h("tr", {
         class: `row${state.selected === channel.id ? " on" : ""}${f.suspended ? " off" : ""}`,
@@ -265,13 +327,17 @@ function drawTable() {
       h("td", { class: "name" }, h("b", {}, channel.name || "이름 없음"),
         f.ask ? h("span", { class: "adm-flag ask" }, "신청") : null,
         f.suspended ? h("span", { class: "adm-flag off" }, "비활성") : null),
-      h("td", { class: "owner" }, ownerText(channel)),
-      h("td", { class: "opt" }, features),
+      h("td", { class: "owner opt" }, ownerText(channel)),
+      h("td", { class: "num r" }, numText(stat?.members)),
+      h("td", { class: "num", title: stat?.activity ? dayText(stat.activity) : null }, activityText(stat?.activity)),
       h("td", {}, gradeTag(f.plan)),
-      h("td", { class: "num" }, f.plan.free ? "—" : f.plan.endsAt === null ? "무기한" : dayText(f.plan.endsAt)),
-      h("td", { class: `num opt${f.soon ? " soon" : ""}` }, remainText(f.plan)));
+      h("td", { class: "num" },
+        f.plan.free ? "—" : f.plan.endsAt === null ? "무기한" : dayText(f.plan.endsAt),
+        left !== "—" ? h("span", { class: `adm-left${f.soon ? " soon" : ""}${left === "지남" ? " over" : ""}` }, left) : null),
+      h("td", { class: "opt" }, features),
+      h("td", { class: "num opt" }, createdMs(channel) ? dayText(createdMs(channel)) : "—"));
     })
-    : h("tr", {}, h("td", { colspan: "6", class: "adm-none" }, "없음")));
+    : h("tr", {}, h("td", { colspan: "8", class: "adm-none" }, "없음")));
 
   ui.table.replaceChildren(head, body);
 }
@@ -284,6 +350,11 @@ function drawChannels() {
   ui.grade = h("select", { "aria-label": "등급", onchange: (event) => { state.grade = event.target.value; drawTable(); } });
   ui.stats = h("div", { class: "adm-stats", role: "group", "aria-label": "처리할 일" });
   ui.count = h("span", { class: "adm-count" });
+  ui.busy = h("span", { class: "adm-count adm-busy", role: "status" });
+  ui.urgent = h("button", {
+    type: "button", class: "adm-btn", "aria-pressed": String(state.sort.key === "urgent"),
+    onclick: () => { state.sort = { key: "urgent", dir: 1 }; drawTable(); }
+  }, "급한 순");
   ui.table = h("table", { class: "adm-table", "aria-label": "채널 목록" });
   ui.panel = h("aside", { class: "adm-panel hidden", "aria-label": "채널 상세" });
   ui.split = h("div", { class: "adm-split" },
@@ -299,13 +370,56 @@ function drawChannels() {
 
   bodyHost.replaceChildren(
     ui.stats,
-    h("div", { class: "adm-tools" }, search, ui.grade, ui.count, h("span", { class: "adm-grow" }), refresh,
+    h("div", { class: "adm-tools" }, search, ui.grade, ui.urgent, ui.count, ui.busy, h("span", { class: "adm-grow" }), refresh,
       h("button", { type: "button", class: "adm-btn primary", onclick: () => select("new") }, "채널 생성")),
     ui.split);
 
   drawStats();
   drawTable();
+  drawBusy();
   drawPanel();
+}
+
+function drawBusy() {
+  if (ui.busy) ui.busy.textContent = state.statsBusy ? "현황 불러오는 중" : "";
+}
+
+/* 멤버 수·마지막 활동은 채널마다 따로 읽어야 해서 표를 먼저 그리고 뒤에서 채운다. */
+let statsRun = 0;
+
+async function loadStats() {
+  const run = ++statsRun;
+  state.statsBusy = true;
+  drawBusy();
+  const fresh = new Map();
+  try {
+    await act.loadChannelStats(state.channels, (id, stat) => fresh.set(id, stat));
+  } catch (error) {
+    console.error("채널 현황 불러오기 실패", error);
+  }
+  if (run !== statsRun) return;
+  state.stats = fresh;
+  state.statsBusy = false;
+  drawBusy();
+  if (ui.table && state.section === "channels") drawTable();
+}
+
+/* 상세 패널의 현황(대기·진행 중 숫자)은 채널을 열 때 한 번만 읽어 둔다. */
+const detailJobs = new Map();
+
+function detailFor(channel) {
+  if (!detailJobs.has(channel.id)) {
+    detailJobs.set(channel.id, act.loadChannelDetail(channel).then((detail) => {
+      state.detail.set(channel.id, detail);
+      return detail;
+    }));
+  }
+  return detailJobs.get(channel.id);
+}
+
+function forgetDetail(id) {
+  detailJobs.delete(id);
+  state.detail.delete(id);
 }
 
 /* ---------- 선택 ---------- */
@@ -379,6 +493,27 @@ function drawEditPanel(channel, { approve = false } = {}) {
   const preview = h("p", { class: "adm-preview", "aria-live": "polite" });
   const save = h("button", { type: "button", class: "adm-btn primary", onclick: onSave }, "저장");
   const askHost = h("div");
+  const factsHost = h("div", { class: "adm-facts" });
+
+  // 현황: 멤버·대기·진행 중 숫자는 열 때 읽어 오고, 읽기 전에는 "—"로 둔다.
+  function drawFacts() {
+    const detail = state.detail.get(channel.id);
+    const stat = state.stats.get(channel.id);
+    const cell = (label, value, tone = "", title = "") => h("div", { class: `f${tone ? ` ${tone}` : ""}`, title: title || null }, h("span", {}, label), h("b", {}, value));
+    const created = createdMs(channel);
+    const owner = ownerOf(channel);
+    factsHost.replaceChildren(
+      cell("멤버", numText(detail?.members ?? stat?.members)),
+      cell("승인 대기", numText(detail?.pending), detail?.pending > 0 ? "warn" : ""),
+      cell("진행 중 빙고방", channel.bingoEnabled === true ? numText(detail?.bingo) : "—"),
+      cell("진행 중 킬내기", channel.killEnabled === true ? numText(detail?.kill) : "—"),
+      cell("최근 활동", activityText(stat?.activity), "", stat?.activity ? dayText(stat.activity) : ""),
+      cell("생성일", created ? dayText(created) : "—"),
+      owner?.email
+        ? h("div", { class: "f wide" }, h("span", {}, "소유자 이메일"), h("em", {}, owner.email),
+          h("button", { type: "button", class: "adm-btn sm", onclick: () => copyText(owner.email) }, "복사"))
+        : null);
+  }
 
   function applyApprove() {
     form.grade = "active";
@@ -507,6 +642,7 @@ function drawEditPanel(channel, { approve = false } = {}) {
         act.deletePlanRequest(channel.id).catch((error) => console.error("처리한 신청을 지우지 못했습니다", error));
       }
       toast(`${channel.name} · ${planText(planInfo(channel))}`);
+      forgetDetail(channel.id);
       drawStats();
       drawTable();
       drawPanel();
@@ -528,6 +664,7 @@ function drawEditPanel(channel, { approve = false } = {}) {
   ui.panel.replaceChildren(
     panelHead(channel.name || "이름 없음", `소유자 · ${ownerText(channel)}`),
     askHost,
+    factsHost,
     h("div", { class: "adm-sec" },
       field("이름", nameInput),
       field("상태", statusSeg),
@@ -545,6 +682,8 @@ function drawEditPanel(channel, { approve = false } = {}) {
         enter)));
 
   panel.dirty = dirty;
+  drawFacts();
+  detailFor(channel).then(() => { if (factsHost.isConnected) drawFacts(); });
   if (approve && state.planReq.has(channel.id)) applyApprove(); else refresh();
 }
 
@@ -604,6 +743,7 @@ function drawCreatePanel() {
     try {
       const created = await act.createChannel({ name: check.name, owner, bingoEnabled: form.bingo, killEnabled: form.kill, requestUid, actorUid: state.user.uid });
       state.channels.push(created);
+      state.stats.set(created.id, { members: 1, activity: 0 });
       state.newOwner = "";
       state.newRequest = "";
       state.selected = created.id;
@@ -736,7 +876,7 @@ function drawRequests() {
 }
 
 /* =====================================================================
-   개발자
+   관리자 (플랫폼 역할: 지금은 개발자 / 일반)
 ===================================================================== */
 
 let devBusy = false;
@@ -745,8 +885,8 @@ async function changeRole(person, role) {
   if (devBusy || person.uid === state.user.uid) return;
   const promote = role === "developer";
   const ok = await showConfirm(
-    promote ? `${personName(person)}님을 개발자로 등록할까요?` : `${personName(person)}님의 개발자 등록을 해제할까요?`,
-    { title: promote ? "개발자 등록" : "개발자 해제", confirmText: promote ? "등록" : "해제", danger: !promote });
+    promote ? `${personName(person)}님에게 개발자 역할을 줄까요?` : `${personName(person)}님의 개발자 역할을 해제할까요?`,
+    { title: promote ? "역할 지정" : "역할 해제", confirmText: promote ? "지정" : "해제", danger: !promote });
   if (!ok) return;
   devBusy = true;
   drawDevelopers();
@@ -754,9 +894,9 @@ async function changeRole(person, role) {
     await act.setDeveloperRole(person.uid, role);
     person.platformRole = role;
     person.role = role;
-    toast(promote ? "개발자로 등록했습니다." : "개발자 등록을 해제했습니다.");
+    toast(promote ? "개발자 역할을 지정했습니다." : "개발자 역할을 해제했습니다.");
   } catch (error) {
-    console.error("개발자 등록 변경 실패", error);
+    console.error("역할 변경 실패", error);
     toast(act.adminError(error, "저장하지 못했습니다."), true);
   }
   devBusy = false;
@@ -770,10 +910,12 @@ function drawDevelopers() {
   const personCell = (person) => [h("b", {}, personName(person)), person.name && person.email ? h("span", { class: "adm-sub" }, person.email) : null];
 
   const current = h("div", { class: "adm-box" },
-    h("div", { class: "adm-box-head" }, "개발자", h("span", { class: "adm-count" }, developers.length)),
-    h("table", { class: "adm-table", "aria-label": "개발자 목록" },
+    h("div", { class: "adm-box-head" }, "관리자", h("span", { class: "adm-count" }, developers.length)),
+    h("table", { class: "adm-table", "aria-label": "관리자 목록" },
+      h("thead", {}, h("tr", {}, h("th", {}, "이름"), h("th", {}, "역할"), h("th", { class: "act" }, ""))),
       h("tbody", {}, developers.length ? developers.map((person) => h("tr", {},
         h("td", { class: "name" }, personCell(person)),
+        h("td", {}, h("span", { class: "adm-kind" }, "개발자")),
         h("td", { class: "act" }, person.uid === state.user.uid
           ? h("span", { class: "adm-flag me" }, "나")
           : h("button", { type: "button", class: "adm-btn sm danger", disabled: devBusy, onclick: () => changeRole(person, "user") }, "해제"))))
@@ -795,14 +937,15 @@ function drawDevelopers() {
     results.replaceChildren(h("table", { class: "adm-table", "aria-label": "검색 결과" },
       h("tbody", {}, found.length ? found.slice(0, 12).map((person) => h("tr", {},
         h("td", { class: "name" }, personCell(person)),
-        h("td", { class: "act" }, h("button", { type: "button", class: "adm-btn sm", disabled: devBusy, onclick: () => changeRole(person, "developer") }, "개발자로 등록"))))
+        h("td", {}, h("span", { class: "adm-sub none" }, "일반")),
+        h("td", { class: "act" }, h("button", { type: "button", class: "adm-btn sm", disabled: devBusy, onclick: () => changeRole(person, "developer") }, "개발자 지정"))))
         : h("tr", {}, h("td", { class: "adm-none" }, "없음")))));
   }
 
   bodyHost.replaceChildren(h("div", { class: "adm-two" },
     current,
     h("div", { class: "adm-box" },
-      h("div", { class: "adm-box-head" }, "등록"),
+      h("div", { class: "adm-box-head" }, "역할 지정"),
       h("div", { class: "adm-box-tools" }, search),
       results)));
   drawResults();
@@ -818,11 +961,14 @@ async function reload() {
   state.users = users;
   state.owners = new Map(users.map((user) => [user.uid, user]));
   if (state.selected && state.selected !== "new" && !channels.some((channel) => channel.id === state.selected)) state.selected = null;
+  detailJobs.clear();
+  state.detail.clear();
   if (ui.table && state.section === "channels") {
     drawStats();
     drawTable();
     if (!panel.dirty()) drawPanel();
   }
+  loadStats();
 }
 
 function startWatchers() {

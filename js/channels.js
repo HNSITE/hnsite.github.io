@@ -24,12 +24,17 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
 
 import {
+  channelVisits,
   isDeveloper,
   isMemberApproved,
   normalizeMemberStatus,
   loadPlatformProfile,
   setCurrentChannelId
 } from "./channel-context.js";
+
+import {
+  planInfo
+} from "./plan.js";
 
 import {
   firebaseErrorMessage
@@ -547,7 +552,7 @@ function renderFavoriteChannels() {
     return;
   }
 
-  const favorites = favoriteChannelItems();
+  const favorites = sortByRecent(favoriteChannelItems(), membershipChannelId);
 
   favoriteChannelList.innerHTML = "";
   favoriteChannelCount.textContent = `${favorites.length}개`;
@@ -564,31 +569,65 @@ function renderFavoriteChannels() {
 }
 
 
-/* 채널 카드 한 장: 첫 글자(또는 사진), 이름, 내 역할, 쓰는 기능. 카드 어디를 눌러도 입장한다. */
-function buildChannelCard({ name, photoURL, owned, subtitle, tags }) {
+/* 이 브라우저에서 채널에 마지막으로 들어간 시각. 목록을 "최근 들어간 순"으로 세울 때 쓴다. */
+function visitTime(channelId) {
+  return Number(channelVisits(currentUser?.uid || "")[channelId]) || 0;
+}
+
+/* 최근에 들어간 채널이 위로. 들어간 적이 없으면 원래 순서(이름순)를 지킨다. */
+function sortByRecent(items, getId) {
+  return items
+    .map((item, index) => ({ item, index, at: visitTime(getId(item)) }))
+    .sort((a, b) => (b.at - a.at) || (a.index - b.index))
+    .map((entry) => entry.item);
+}
+
+function visitText(channelId) {
+  const at = visitTime(channelId);
+  if (!at) return "";
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const day = new Date(at);
+  day.setHours(0, 0, 0, 0);
+
+  const days = Math.round((today.getTime() - day.getTime()) / 86400000);
+  if (days <= 0) return "오늘";
+  if (days === 1) return "어제";
+  if (days < 7) return `${days}일 전`;
+  if (days < 30) return `${Math.floor(days / 7)}주 전`;
+  return `${Math.floor(days / 30)}개월 전`;
+}
+
+/*
+ * 채널 한 줄: 첫 글자(또는 사진), 이름, 한 줄 정보(내 역할 · 쓰는 기능), 마지막으로 들어간 때.
+ * 줄 어디를 눌러도 입장한다. meta는 [글자, 강조 종류] 목록이다.
+ */
+function buildChannelCard({ name, photoURL, owned, meta, channelId }) {
   const card = document.createElement("article");
   card.className = `ch-card${owned ? " owned" : ""}`;
 
-  const tone = [...String(name)].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 6;
+  const seen = channelId ? visitText(channelId) : "";
   card.innerHTML = `
     <div class="ch-top">
       ${photoURL
         ? `<img class="ch-avatar" src="${escapeHtml(photoURL)}" alt="" />`
-        : `<span class="ch-avatar tone${tone}" aria-hidden="true">${escapeHtml([...String(name).trim()][0] || "H")}</span>`}
+        : `<span class="ch-avatar" aria-hidden="true">${escapeHtml([...String(name).trim()][0] || "H")}</span>`}
       <div class="ch-title">
         <h3>${escapeHtml(name)}</h3>
-        <p>${escapeHtml(subtitle)}</p>
+        <p class="ch-meta">${meta.filter(Boolean).map(([label, kind]) => `<span${kind ? ` class="${kind}"` : ""}>${escapeHtml(label)}</span>`).join("")}</p>
       </div>
     </div>
     <div class="ch-bottom">
-      <div class="ch-tags">${tags.filter(Boolean).map(([label, kind]) => `<span class="tag ${kind}">${escapeHtml(label)}</span>`).join("")}</div>
+      <span class="ch-seen" title="마지막으로 들어간 때">${seen ? escapeHtml(seen) : ""}</span>
       <div class="channel-card-actions"></div>
     </div>
   `;
 
   card.addEventListener("click", (event) => {
     if (event.target.closest("button, a")) return;
-    card.querySelector(".select-channel-button")?.click();
+    card.querySelector(".select-channel-button, .pending-channel-button")?.click();
   });
 
   return card;
@@ -639,16 +678,20 @@ function makeMembershipCard(
     developer: "개발자 권한"
   }[item.role] || "멤버";
 
+  /* 개발자는 모든 채널의 역할이 같으므로, 역할 대신 이용 등급을 보여 준다. */
+  const lead = item.role === "developer" && Object.keys(channelData).length
+    ? planInfo(channelData).label
+    : roleText;
+
   const card = buildChannelCard({
     name,
     photoURL,
     owned,
-    subtitle: status === "pending" ? "가입 승인을 기다리는 중" : owned ? "내가 운영하는 채널" : roleText,
-    tags: [
-      owned ? ["내 채널", ""] : null,
-      status === "pending" ? ["승인 대기", "warn"] : null,
-      channelData.bingoEnabled ? ["빙고", "plain"] : null,
-      channelData.killEnabled ? ["킬내기", "plain"] : null
+    channelId,
+    meta: [
+      status === "pending" ? ["승인 대기", "warn"] : [lead, ""],
+      channelData.bingoEnabled ? ["빙고", ""] : null,
+      channelData.killEnabled ? ["킬내기", ""] : null
     ]
   });
 
@@ -771,25 +814,34 @@ function renderMembershipSections() {
       .classList
       .add("hidden");
 
+    /* 즐겨찾는 채널이 없으면 "채널" 제목 아래에 같은 뜻의 제목을 또 달지 않는다. */
     channelFindTitle.textContent =
-      "전체 채널";
+      favoriteChannelItems().length
+        ? "전체 채널"
+        : "";
 
     return;
   }
 
 
   const owned =
-    memberships.filter(
-      isOwnedMembership
+    sortByRecent(
+      memberships.filter(
+        isOwnedMembership
+      ),
+      membershipChannelId
     );
 
 
   const joined =
-    memberships.filter(
-      (item) =>
-        !isOwnedMembership(
-          item
-        )
+    sortByRecent(
+      memberships.filter(
+        (item) =>
+          !isOwnedMembership(
+            item
+          )
+      ),
+      membershipChannelId
     );
 
 
@@ -1498,22 +1550,15 @@ function renderDirectoryChannels() {
       .add("hidden");
 
 
-    channelList.innerHTML = `
-      <div class="panel channel-empty">
-
-        <strong>
-          찾을 채널 이름을 입력해주세요.
-        </strong>
-
-      </div>
-    `;
+    /* 검색어가 없으면 목록 자리를 비워 둔다(안내 글을 띄우지 않는다). */
+    channelList.innerHTML = "";
 
 
     return;
   }
 
 
-  const filtered =
+  const matched =
     directoryChannels.filter(
       (channel) => {
 
@@ -1549,6 +1594,16 @@ function renderDirectoryChannels() {
         );
       }
     );
+
+
+  /* 개발자는 모든 채널이 보이므로 최근에 들어간 채널을 위로 올린다. */
+  const filtered =
+    developer
+      ? sortByRecent(
+        matched,
+        (channel) => channel.id
+      )
+      : matched;
 
 
   if (!filtered.length) {
@@ -1619,10 +1674,11 @@ function renderDirectoryChannels() {
         name: channel.name || "HNSITE 채널",
         photoURL: channel.photoURL,
         owned: false,
-        subtitle: "",
-        tags: [
-          full.bingoEnabled ? ["빙고", "plain"] : null,
-          full.killEnabled ? ["킬내기", "plain"] : null
+        channelId: developer ? channel.id : "",
+        meta: [
+          developer && Object.keys(full).length ? [planInfo(full).label, ""] : null,
+          full.bingoEnabled ? ["빙고", ""] : null,
+          full.killEnabled ? ["킬내기", ""] : null
         ]
       });
 

@@ -6,8 +6,11 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDocs,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -89,6 +92,66 @@ export async function loadChannels() {
 export async function loadUsers() {
   const snapshot = await getDocs(collection(db, "users"));
   return snapshot.docs.map((item) => ({ uid: item.id, ...item.data() }));
+}
+
+/* ---------- 채널 현황 (표와 상세에 쓰는 숫자) ---------- */
+// 읽기 규칙이 막은 곳이나 실패한 곳은 undefined로 두고 화면에는 "—"로 보인다. 문서는 내려받지 않고 개수만 센다.
+
+const MEMBER_OK = ["approved", "active"];
+const toMs = (value) => (typeof value === "number" ? value : value?.toMillis?.() || 0);
+
+async function attempt(job) {
+  try { return await job(); } catch (error) { console.warn("채널 현황을 읽지 못했습니다", error); return undefined; }
+}
+
+async function countOf(ref, ...filters) {
+  const result = await getCountFromServer(query(ref, ...filters));
+  return result.data().count;
+}
+
+async function newestOf(ref, field) {
+  const snapshot = await getDocs(query(ref, orderBy(field, "desc"), limit(1)));
+  return snapshot.docs[0]?.data() || null;
+}
+
+// 표에 쓰는 값: 승인된 멤버 수, 마지막 활동(가장 최근 빙고방·킬내기 회차의 시각, ms). 활동이 한 번도 없으면 0, 알 수 없으면 null.
+export async function loadChannelStat(channel) {
+  const base = ["channels", channel.id];
+  const kill = channel.killEnabled === true;
+  const [members, room, match] = await Promise.all([
+    attempt(() => countOf(collection(db, ...base, "members"), where("status", "in", MEMBER_OK))),
+    attempt(() => newestOf(collection(db, ...base, "bingoRooms"), "updatedAt")),
+    kill ? attempt(() => newestOf(collection(db, ...base, "killMatches"), "createdAt")) : null
+  ]);
+  const answers = kill ? [room, match] : [room];
+  const known = answers.some((answer) => answer !== undefined);
+  const roomAt = room ? Math.max(toMs(room.updatedAt), toMs(room.createdAt)) : 0;
+  const matchAt = match ? Math.max(toMs(match.createdAt), toMs(match.endedAt)) : 0;
+  return { members: members ?? null, activity: known ? Math.max(roomAt, matchAt) : null };
+}
+
+// 상세 패널에 쓰는 값: 승인 대기 멤버, 진행 중인 빙고방·킬내기 수.
+export async function loadChannelDetail(channel) {
+  const base = ["channels", channel.id];
+  const [members, pending, bingo, kill] = await Promise.all([
+    attempt(() => countOf(collection(db, ...base, "members"), where("status", "in", MEMBER_OK))),
+    attempt(() => countOf(collection(db, ...base, "members"), where("status", "==", "pending"))),
+    attempt(() => countOf(collection(db, ...base, "bingoRooms"), where("status", "==", "active"))),
+    channel.killEnabled === true ? attempt(() => countOf(collection(db, ...base, "killMatches"), where("status", "==", "active"))) : null
+  ]);
+  return { members: members ?? null, pending: pending ?? null, bingo: bingo ?? null, kill: kill ?? null };
+}
+
+// 모든 채널의 표 값을 몇 개씩 나눠 읽는다. 하나가 끝날 때마다 onEach(channelId, stat).
+export async function loadChannelStats(channels, onEach, width = 4) {
+  const queue = [...channels];
+  const worker = async () => {
+    while (queue.length) {
+      const channel = queue.shift();
+      onEach(channel.id, await loadChannelStat(channel));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(width, queue.length) }, worker));
 }
 
 // 채널 소유자가 될 수 있는 사람: 가입한 일반 사용자 (개발자는 뺀다)
@@ -192,7 +255,8 @@ export async function createChannel({ name, owner, bingoEnabled, killEnabled, re
     bingoEnabled,
     killEnabled,
     subscriptionStartedAt: null,
-    subscriptionEndsAt: null
+    subscriptionEndsAt: null,
+    createdAt: Timestamp.now()
   };
 }
 

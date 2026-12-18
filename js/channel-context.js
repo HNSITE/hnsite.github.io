@@ -138,6 +138,92 @@ export function setCurrentChannelId(
     ),
     channelId
   );
+
+  rememberChannelVisit(
+    uid,
+    channelId
+  );
+}
+
+
+/*
+ * 채널 목록을 "최근 들어간 순"으로 보여 주려고
+ * 이 브라우저에서 채널에 들어간 시각을 적어 둔다.
+ */
+export function channelVisitsStorageKey(
+  uid
+) {
+  return (
+    `hnsiteChannelVisits:${uid}`
+  );
+}
+
+
+export function channelVisits(
+  uid
+) {
+  try {
+    const saved =
+      JSON.parse(
+        localStorage.getItem(
+          channelVisitsStorageKey(
+            uid
+          )
+        ) || "{}"
+      );
+
+    return (
+      saved &&
+      typeof saved === "object" &&
+      !Array.isArray(saved)
+    )
+      ? saved
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+
+function rememberChannelVisit(
+  uid,
+  channelId
+) {
+  try {
+    const visits =
+      channelVisits(
+        uid
+      );
+
+    visits[channelId] =
+      Date.now();
+
+    const kept =
+      Object.entries(
+        visits
+      )
+        .sort(
+          (a, b) =>
+            b[1] - a[1]
+        )
+        .slice(
+          0,
+          60
+        );
+
+    localStorage.setItem(
+      channelVisitsStorageKey(
+        uid
+      ),
+      JSON.stringify(
+        Object.fromEntries(
+          kept
+        )
+      )
+    );
+  } catch {
+    /* 저장할 수 없으면 기록만 건너뛴다. */
+  }
 }
 
 
