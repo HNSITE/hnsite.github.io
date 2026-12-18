@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#7d65ce" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>사용설명서 | HNSITE</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <link rel="stylesheet" href="./assets/design.css" />
+  <link rel="stylesheet" href="./assets/dark.css" />
+  <link rel="stylesheet" href="./assets/desktop.css" />
+  <link rel="stylesheet" href="./assets/manual.css" />
+</head>
+<body class="app-page">
+  <script src="./js/theme.js"></script>
+  <header class="topbar app-topbar">
+    <a class="topbar-brand" href="./app.html">HNSITE</a>
+    <nav class="topbar-user" aria-label="사용자 메뉴">
+      <span id="currentChannelName" class="channel-badge"></span>
+      <span id="userEmail" class="topbar-email"></span>
+      <span id="roleBadge" class="badge"></span>
+      <button id="logoutButton" class="secondary compact-button" type="button">로그아웃</button>
+    </nav>
+  </header>
+
+  <main class="main-menu-wrap manual-wrap">
+    <section id="loadingPanel" class="panel loading-card"><h2>설명서를 불러오고 있습니다...</h2></section>
+
+    <div id="manualContent" class="hidden">
+      <header class="page-head">
+        <div>
+          <h1>사용설명서</h1>
+          <p id="manualRole"></p>
+        </div>
+        <div id="manualSwitch" class="manual-switch hidden" role="group" aria-label="설명서 고르기">
+          <button type="button" data-view="admin" aria-pressed="false">관리자 설명서</button>
+          <button type="button" data-view="user" aria-pressed="false">일반 사용자 설명서</button>
+        </div>
+      </header>
+
+      <div class="manual-layout">
+        <nav id="manualToc" class="manual-toc" aria-label="차례"></nav>
+        <article id="manualDoc" class="manual-doc"></article>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./js/manual.js"></script>
+  <script type="module" src="./js/update-modal.js"></script>
+  <script type="module" src="./js/network-status.js"></script>
+  <script type="module" src="./js/pwa.js"></script>
+  <script type="module" src="./js/profile-tools.js"></script>
+</body>
+</html>
