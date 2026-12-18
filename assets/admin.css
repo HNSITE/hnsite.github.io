@@ -36,6 +36,7 @@ body[data-theme="dark"] .adm{
 .adm .adm-btn.primary:hover:not(:disabled){background:var(--d-primary);color:#fff;filter:brightness(1.12)}
 .adm .adm-btn.danger{color:var(--d-bad)}
 .adm .adm-btn.sm{min-height:26px;padding:0 9px;font-size:12px}
+.adm .adm-btn[aria-pressed="true"]{border-color:var(--d-primary);background:var(--d-soft);color:var(--d-deep)}
 .adm input[type="text"],.adm input[type="search"],.adm input[type="date"],.adm select{width:100%;height:32px;margin:0;padding:0 10px;border:1px solid var(--d-line-strong);border-radius:6px;background:var(--d-card);color:var(--d-text);font:inherit;font-size:13px}
 .adm input:disabled,.adm select:disabled{opacity:.55}
 .adm input:focus-visible,.adm select:focus-visible,.adm .adm-btn:focus-visible,.adm-table tr:focus-visible,.adm-stat:focus-visible{outline:2px solid var(--d-primary);outline-offset:-1px}
@@ -55,6 +56,7 @@ body[data-theme="dark"] .adm{
 .adm-tools input[type="search"]{width:260px}
 .adm-tools select{width:130px}
 .adm-count{color:var(--d-muted);font-size:12px;font-weight:700;white-space:nowrap}
+.adm-busy:empty{display:none}
 
 /* ---------- 표 ---------- */
 .adm-split{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
@@ -67,6 +69,11 @@ body[data-theme="dark"] .adm{
 .adm-table tbody tr:last-child td{border-bottom:0}
 .adm-table .num{font-variant-numeric:tabular-nums;color:var(--d-muted)}
 .adm-table .num.soon{color:var(--g-trial);font-weight:800}
+.adm-table th.r,.adm-table td.r{text-align:right}
+.adm-table td.num.r{color:var(--d-text);font-weight:700}
+.adm-left{margin-left:8px;color:var(--d-muted);font-size:12px}
+.adm-left.soon{color:var(--g-trial);font-weight:800}
+.adm-left.over{color:var(--g-expired);font-weight:800}
 .adm-table .act{text-align:right}
 .adm-table td.act .adm-btn+.adm-btn{margin-left:6px}
 .adm-table th.act{text-align:right}
@@ -82,6 +89,7 @@ body[data-theme="dark"] .adm{
 .adm .adm-sort i{font-size:9px;font-style:normal}
 .adm-none{padding:28px 12px!important;color:var(--d-muted);text-align:center;font-size:13px}
 .adm-sub{margin-left:8px;color:var(--d-muted);font-size:12px;font-weight:500}
+.adm-sub.none{margin-left:0}
 
 /* 등급 이름표와 작은 표시 */
 .adm-g{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:800;white-space:nowrap}
@@ -104,6 +112,14 @@ body[data-theme="dark"] .adm{
 .adm-panel-head p{margin:2px 0 0;color:var(--d-muted);font-size:12px}
 .adm .adm-close{flex:none;width:28px;height:28px;min-height:0;margin:0;padding:0;border:0;border-radius:6px;background:none;color:var(--d-muted);font-size:20px;line-height:1;box-shadow:none;transform:none;cursor:pointer}
 .adm .adm-close:hover{background:var(--d-soft);color:var(--d-text)}
+/* 상세 위쪽 현황: 칸마다 이름과 숫자 */
+.adm-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;border-bottom:1px solid var(--d-line);background:var(--d-line)}
+.adm-facts .f{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0;padding:9px 14px;background:var(--d-card)}
+.adm-facts .f span{flex:none;color:var(--d-muted);font-size:12px;font-weight:800}
+.adm-facts .f b{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.adm-facts .f.warn b{color:var(--g-trial)}
+.adm-facts .f.wide{grid-column:1/-1;align-items:center;justify-content:flex-start}
+.adm-facts .f.wide em{flex:1;min-width:0;overflow:hidden;font-size:13px;font-style:normal;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
 .adm-sec{padding:12px 14px;border-bottom:1px solid var(--d-line)}
 .adm-sec.foot{border-bottom:0}
 .adm-field{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;margin:0 0 10px}
@@ -175,6 +191,10 @@ body[data-theme="dark"] .adm{
   .adm-panel{position:static;max-height:none}
   .adm-two{grid-template-columns:minmax(0,1fr)}
   .adm-table-wrap{max-height:none}
+}
+@media (min-width:1024px) and (max-width:1320px){
+  .adm-split.has-panel{grid-template-columns:minmax(0,1fr) 360px}
+  .adm-split.has-panel .adm-table th,.adm-split.has-panel .adm-table td{padding:0 9px}
 }
 @media (min-width:1024px){
   .adm-nav .adm-badge{margin-left:auto}
