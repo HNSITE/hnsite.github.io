@@ -54,14 +54,29 @@
   body.app-page .app-topbar .k-nav .k-side-title,body.app-page .app-topbar .k-nav .k-grow{display:none}
   body.app-page .app-topbar .k-nav .k-side-label{display:block;margin:6px 0 2px;padding:6px 10px 0;border:0;color:var(--d-muted);font-size:11px;font-weight:700}
 
-  body.app-page .app-topbar .topbar-update-slot{order:6;margin:auto 0 0;padding-top:8px}
+  body.app-page .app-topbar .topbar-update-slot{order:6;margin:auto 0 0;padding-top:8px;flex-direction:column;align-items:stretch;gap:2px}
   body.app-page .app-topbar .topbar-update-slot .update-news-button{width:100%;min-height:40px;justify-content:flex-start;padding:0 12px}
   body.app-page .app-topbar .topbar-update-slot .update-news-label{display:inline}
+  body.app-page .app-topbar .topbar-update-slot .manual-link{display:flex;width:100%;min-height:40px;padding:0 12px;color:var(--d-muted)}
+  body.app-page .app-topbar .topbar-update-slot .manual-link:hover{background:var(--d-soft);color:var(--d-deep)}
   body.app-page .app-topbar .topbar-manage-wrap{order:7}
   body.app-page .app-topbar .topbar-profile-wrap{order:8;padding-top:10px;border-top:1px solid var(--d-line)}
   body.app-page .app-topbar .topbar-profile-trigger,body.app-page .app-topbar .topbar-manage-wrap .topbar-compact-trigger{border-color:transparent;min-height:48px}
   body.app-page .app-topbar .topbar-manage-wrap .topbar-compact-trigger>span:first-child{flex:1;text-align:left}
   body.app-page .app-topbar .topbar-manage-menu,body.app-page .app-topbar .topbar-profile-menu{top:auto;bottom:0;left:calc(100% + 22px);right:auto;max-height:calc(100vh - 36px);overflow:auto}
+
+  /* 화면 높이가 낮으면 왼쪽 메뉴를 촘촘하게 줄여 아래 메뉴가 잘리지 않게 한다. */
+  @media (max-height:760px){
+    body.app-page .app-topbar{gap:8px;padding:12px 14px}
+    body.app-page .app-topbar .topbar-channel-wrap{margin-bottom:4px}
+    body.app-page .app-topbar .topbar-channel-trigger{min-height:46px}
+    body.app-page .app-topbar .topbar-primary-link{min-height:38px}
+    body.app-page .app-topbar .k-nav button{min-height:30px}
+    body.app-page .app-topbar .topbar-update-slot{padding-top:2px}
+    body.app-page .app-topbar .topbar-update-slot .update-news-button,body.app-page .app-topbar .topbar-update-slot .manual-link{min-height:32px}
+    body.app-page .app-topbar .topbar-profile-wrap{padding-top:6px}
+    body.app-page .app-topbar .topbar-profile-trigger,body.app-page .app-topbar .topbar-manage-wrap .topbar-compact-trigger{min-height:40px}
+  }
 
   body.app-page .page-wrap,body.app-page .main-menu-wrap,body.app-page .kill-wrap{box-sizing:border-box;width:100%;max-width:1360px;margin:0 auto;padding:32px 32px 56px}
 }

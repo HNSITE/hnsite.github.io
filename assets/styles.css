@@ -27,6 +27,8 @@ hr{border:0;border-top:1px solid #e5e7eb;margin:24px 0}.sub-title{font-size:18px
 .topbar-update-slot{display:flex;align-items:center;margin-left:auto}
 .topbar-update-slot .update-news-button{min-height:40px;margin:0;padding:0 12px;border:0;border-radius:11px;background:transparent;color:#62586e;box-shadow:none}
 .topbar-update-slot .update-news-button:hover{background:#f2edff;color:#7257bd}
+.topbar-update-slot .manual-link{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:11px;color:#62586e;font-size:12px;font-weight:900;text-decoration:none;white-space:nowrap;box-sizing:border-box}
+.topbar-update-slot .manual-link:hover{background:#f2edff;color:#7257bd}
 .topbar-dropdown-menu{position:absolute;top:calc(100% + 10px);right:0;z-index:40;width:250px;padding:8px;border:1px solid #e8e2ee;border-radius:16px;background:#fff;box-shadow:0 18px 48px rgba(50,40,68,.16)}
 .topbar-channel-dropdown{left:0;right:auto;width:230px}
 .topbar-dropdown-heading{display:grid;gap:3px;padding:10px 10px 9px;margin-bottom:4px;border-bottom:1px solid #f0ebf3}

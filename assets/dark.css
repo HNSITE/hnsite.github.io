@@ -67,6 +67,8 @@ button.secondary:where([data-theme="dark"],[data-theme="dark"] *){background-col
 .topbar-primary-link:hover:where([data-theme="dark"],[data-theme="dark"] *),.topbar-primary-link.active:where([data-theme="dark"],[data-theme="dark"] *){background-color:var(--d-soft);color:var(--d-deep)}
 .topbar-update-slot .update-news-button:where([data-theme="dark"],[data-theme="dark"] *){background-color:transparent;color:var(--d-muted)}
 .topbar-update-slot .update-news-button:hover:where([data-theme="dark"],[data-theme="dark"] *){background-color:var(--d-soft);color:var(--d-deep)}
+.topbar-update-slot .manual-link:where([data-theme="dark"],[data-theme="dark"] *){color:var(--d-muted)}
+.topbar-update-slot .manual-link:hover:where([data-theme="dark"],[data-theme="dark"] *){background-color:var(--d-soft);color:var(--d-deep)}
 .topbar-dropdown-menu:where([data-theme="dark"],[data-theme="dark"] *){border-color:var(--d-line);background-color:var(--d-card)}
 .topbar-dropdown-heading:where([data-theme="dark"],[data-theme="dark"] *){border-bottom-color:var(--d-line)}
 .topbar-dropdown-heading small:where([data-theme="dark"],[data-theme="dark"] *){color:var(--d-muted)}
