@@ -4,7 +4,7 @@ import * as store from "./store.js";
 import {
   GROUP_LABEL, TEAM_SIZE, autoTeamName, hasPartialInput, botExceedsKills, newId, normalizeName, num, parseCount, rankTeams, teamBase
 } from "./calc.js";
-import { boardPickers, copyAddress } from "./broadcast.js";
+import { boardPanel } from "./broadcast.js";
 import { ruleList, rulesForm } from "./forms.js";
 import { createNewMatch } from "./home.js";
 import { channelPlayers, ensureEntries, pendingUids } from "./players.js";
@@ -60,7 +60,7 @@ export function operateView(app, root) {
     const reason = h("input", { maxlength: "100", placeholder: "예: 치킨 점수 조정" });
     modal({
       title: "진행 중 규칙 변경", size: "xwide",
-      sub: "모든 팀의 기존 기록에 바로 적용됩니다. 아래 ‘적용하면’에서 순위 변화를 먼저 확인하세요.",
+      sub: "모든 팀의 기존 기록에 바로 적용됩니다.",
       body: [form, h("section", { class: "k-apply" }, h("h3", {}, "적용하면"), preview), field("변경 사유 (필수)", reason)],
       actions: [{ label: "규칙 적용", run: async () => {
         if (!reason.value.trim()) { toast("변경 사유를 입력해 주세요.", "error"); return false; }
@@ -77,7 +77,6 @@ export function operateView(app, root) {
     const boxes = all.map((m) => ({ map: m, box: h("input", { type: "checkbox", checked: chosen.has(m.id) }) }));
     modal({
       title: "이번 회차 맵 목록", wide: true,
-      sub: "켜 둔 맵만 팀 시트에서 고를 수 있습니다. 이미 저장한 기록은 그대로입니다.",
       body: Object.entries(GROUP_LABEL).map(([group, label]) => h("section", { class: "k-map-pick" },
         h("h4", {}, h("span", { class: `k-group ${group}` }, label)),
         h("div", { class: "k-map-toggles" }, boxes.filter(({ map }) => map.group === group)
@@ -131,7 +130,6 @@ export function operateView(app, root) {
     draw();
     modal({
       title: "중간 참여 팀 추가", size: "xwide",
-      sub: "기존 팀은 바꿀 수 없습니다. 새 팀은 1라운드부터 시작합니다.",
       body: h("div", { class: "k-two-pane" },
         h("section", {}, h("h4", {}, "아직 팀이 없는 사람"), free.length ? list : h("p", { class: "k-empty" }, "남은 채널 사용자가 없습니다."),
           pending.size ? h("p", { class: "muted" }, `계정 연결이 필요한 ${pending.size}명은 명단·티어에서 먼저 연결해 주세요.`) : null),
@@ -203,7 +201,6 @@ export function operateView(app, root) {
     const match = current();
     if (!match) return h("section", { class: "panel k-blank" },
       h("h3", {}, "진행 중인 회차가 없습니다"),
-      h("p", { class: "muted" }, "회차를 시작하면 규칙, 참가 팀, 마감을 여기에서 관리합니다."),
       h("div", { class: "k-blank-actions" },
         button("+ 새 회차 만들기", () => createNewMatch(app), "primary"),
         button("경기 현황으로", () => app.go("home"), "ghost")));
@@ -221,39 +218,28 @@ export function operateView(app, root) {
     ];
     const summary = (label, value, note) => h("div", {}, h("dt", {}, label), h("dd", {}, value, note ? h("small", {}, note) : null));
     // 왼쪽은 팀 상황, 오른쪽은 관리 작업. 되돌리기 어려운 마감은 맨 아래 따로 둔다.
-    const action = (title, note, onclick) => h("button", { type: "button", class: "k-action", onclick }, h("b", {}, title), h("small", {}, note));
+    const action = (title, onclick) => h("button", { type: "button", class: "k-action", onclick }, h("b", {}, title));
     return h("div", { class: "k-live k-ops" },
       h("div", { class: "k-live-main" },
-        allOut ? h("div", { class: "k-notice warn" }, "모든 팀이 서렌했습니다. 종료하거나, 서렌을 취소하거나, 새 팀을 추가할 수 있습니다.") : null,
+        allOut ? h("div", { class: "k-notice warn" }, "모든 팀이 서렌했습니다.") : null,
         h("dl", { class: "k-tiles" },
-          summary("지금까지", lead ? `${lead}라운드` : "시작 전", "가장 많이 입력한 팀 기준"),
+          summary("지금까지", lead ? `${lead}라운드` : "시작 전"),
           summary("마지막 입력", latest ? agoText(latest.team.updatedAt) : "—", latest ? latest.team.name : "아직 입력 없음"),
           summary("입력이 밀린 팀", lead ? `${waiting.length}팀` : "—", lead && waiting.length ? waiting.map((row) => row.team.name).join(", ") : "모두 따라오고 있습니다")),
         h("section", { class: "panel" },
           h("h3", {}, "팀별 진행 상황"),
-          h("p", { class: "muted" }, "팀 이름을 누르면 그 팀 시트로 가서 가점·패널티, 불판 복구, 서렌 취소를 할 수 있습니다."),
           rankTable(ranked, { onPick: (tid) => app.go(`sheet/${match.id}/${tid}`), more: activity }))),
       h("aside", { class: "k-live-side" },
         h("section", { class: "panel" },
           h("div", { class: "k-title-row" }, h("h2", {}, match.title), h("span", { class: "k-chip live" }, "● 진행 중")),
           ruleList(match.rules)),
-        h("section", { class: "panel k-board-panel" },
-          h("h3", {}, "방송 화면"),
-          app.publicDoc.enabled ? [
-            boardPickers(app),
-            h("div", { class: "k-row" },
-              button("OBS 주소 복사", () => copyAddress(app.boardUrl()), "small"),
-              button("열어 보기", () => window.open(app.boardUrl(), "_blank", "noopener"), "ghost small"))
-          ] : [
-            h("p", { class: "muted" }, "꺼져 있습니다. 켜야 OBS와 시청자 화면이 열립니다."),
-            button("설정에서 켜기", () => app.go("settings"), "ghost small")
-          ]),
+        boardPanel(app),
         h("section", { class: "panel k-actions" },
           h("h3", {}, "경기 중 관리"),
-          action("규칙 변경", "점수·치킨·봇킬 규칙", changeRules),
-          action("맵 목록", "이번 회차에서 고를 수 있는 맵", editMaps),
-          action("+ 중간 참여 팀", "늦게 온 사람으로 팀 추가", addTeam),
-          action("활동 기록", "누가 무엇을 바꿨는지", showLogs)),
+          action("규칙 변경", changeRules),
+          action("맵 목록", editMaps),
+          action("+ 중간 참여 팀", addTeam),
+          action("활동 기록", showLogs)),
         h("section", { class: "panel k-finish" },
           h("h3", {}, "마감"),
           button("■ 회차 종료", finish, "danger big wide"),

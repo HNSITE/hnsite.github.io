@@ -26,9 +26,9 @@ export function rulesForm(rules, onChange, { locked = false } = {}) {
     }
   }), hint);
 
-  const toggle = (label, key, hint) => h("label", { class: "k-check" },
+  const toggle = (label, key, hint) => h("label", { class: "k-check", ...(hint ? { title: hint } : {}) },
     h("input", { type: "checkbox", checked: rules[key], onchange: (e) => set(key, e.target.checked, true) }),
-    h("span", {}, label, hint ? h("small", {}, hint) : null));
+    h("span", {}, label));
 
   function draw() {
     const rotation = rules.rotation;
@@ -56,7 +56,7 @@ export function rulesForm(rules, onChange, { locked = false } = {}) {
       ].filter(Boolean)),
       h("section", { class: "k-rule-sec rotate" },
         h("h3", {}, "맵 로테이션"),
-        h("div", { class: "k-field" }, h("span", {}, "이 순서를 반복합니다"),
+        h("div", { class: "k-field" }, h("span", {}, "맵 순서"),
           h("div", { class: "k-rotation" }, rotation.map((group, i) => h("button", {
             type: "button", class: `k-group ${group}`, disabled: locked, title: "누르면 빼기",
             onclick: () => { if (rotation.length > 1) set("rotation", rotation.filter((_, index) => index !== i), true); }

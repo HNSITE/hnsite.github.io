@@ -196,7 +196,6 @@ export function recordView(app, root) {
     const stat = (label, value, note) => h("div", {}, h("dt", {}, label), h("dd", {}, value, note ? h("small", {}, note) : null));
     modal({
       title: `${row.name} 전적`, size: "xwide",
-      sub: "종료한 회차만 집계합니다.",
       body: [
         h("dl", { class: "k-tiles four compact" },
           stat("참가", `${row.played}회`, `우승 ${row.wins}회 (${row.winRate}%)`),
@@ -238,7 +237,6 @@ export function recordView(app, root) {
         h("thead", {}, h("tr", {}, COLUMNS.map(([id, label]) => h("th", {}, h("button", { type: "button", class: `k-sort ${sort === id ? "on" : ""}`, onclick: () => { sort = id; screen.redraw(); } }, label))))),
         h("tbody", {}, rows.map((row) => h("tr", { class: row.pid === app.myPid() ? "mine" : "" }, COLUMNS.map(([id]) => h("td", { class: id === "name" ? "name" : "num" },
           id === "name" ? h("button", { type: "button", class: "k-link", onclick: () => detail(row) }, row.name) : row[id]))))))),
-      h("p", { class: "muted k-help" }, "종료한 회차만 집계합니다. 킬에는 봇킬이 포함되며, 실제 교체 플레이는 등록한 자리의 선수 기록이 됩니다."),
       button("CSV 내려받기", () => download("개인전적.csv", csvText([COLUMNS.map(([, l]) => l), ...rows.map((r) => COLUMNS.map(([id]) => r[id]))])), "ghost")
     ];
   }

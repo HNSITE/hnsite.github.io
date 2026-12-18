@@ -7,7 +7,7 @@ import { askText, button, dateText, h, liveView, rankTable, run } from "./ui.js"
 
 export async function createNewMatch(app) {
   const count = app.matches.length + 1;
-  const title = await askText("새 회차", "회차 이름을 정해 주세요. 규칙은 채널 기본값을 복사합니다.", { value: `${count}회차`, confirm: "만들기" });
+  const title = await askText("새 회차", "회차 이름을 정해 주세요.", { value: `${count}회차`, confirm: "만들기" });
   if (title === null) return;
   const mid = await run(() => store.createMatch(title, app.settingsRaw));
   if (mid) app.go(`setup/${mid}`);
@@ -67,21 +67,9 @@ export function homeView(app, root) {
         ]
       };
     } else {
-      const empty = !Object.keys(app.roster).length;
-      const steps = [["참가자 고르기", "명단에서 오늘 할 사람을 체크"], ["팀 짜기", "티어에 맞춰 자동 또는 직접"], ["경기 시작", "팀마다 점수 시트가 생김"], ["점수 입력", "순위가 바로 갱신됨"]];
       out.push(h("section", { class: "k-hero k-idle" },
-        h("div", {}, h("h2", {}, "진행 중인 회차가 없습니다"),
-          h("p", {}, app.isManager ? "명단과 티어를 정해 두면 회차를 1분이면 만들 수 있습니다." : "관리자가 회차를 시작하면 여기에 내 팀 시트와 순위가 나타납니다.")),
-        app.isManager ? button("+ 새 회차 만들기", () => createNewMatch(app), "primary big") : null,
-        h("ol", { class: "k-flow" }, steps.map(([title, text], index) => h("li", {}, h("i", {}, index + 1), h("b", {}, title), h("small", {}, text))))));
-      if (app.isManager && empty) {
-        out.push(h("section", { class: "panel" },
-          h("h3", {}, "처음이라면 이 순서로"),
-          h("ol", { class: "k-guide" },
-            h("li", {}, button("명단·티어", () => app.go("roster"), "ghost small"), " 티어를 만들고 닉네임을 붙여넣습니다."),
-            h("li", {}, button("설정", () => app.go("settings"), "ghost small"), " 치킨·봇 점수 같은 기본 규칙을 정합니다."),
-            h("li", {}, "‘새 회차 만들기’에서 참가자를 고르고 팀을 짠 뒤 시작합니다."))));
-      }
+        h("div", {}, h("h2", {}, "진행 중인 회차가 없습니다")),
+        app.isManager ? button("+ 새 회차 만들기", () => createNewMatch(app), "primary big") : null));
     }
 
     const lower = [];

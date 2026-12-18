@@ -121,12 +121,12 @@ function drawNav() {
 
 // 화면 제목. 시트·팀 보기·결과 화면은 자체 제목이 있다.
 const PAGE_HEADS = {
-  home: ["경기 현황", "진행 중인 회차와 실시간 순위를 봅니다."],
-  record: ["기록·전적", "지난 회차 결과와 개인 전적을 모았습니다."],
-  operate: ["경기 운영", "진행 중인 경기의 규칙, 참가 팀, 마감을 관리합니다."],
-  roster: ["명단·티어", "채널 사용자의 티어를 정합니다. 승인된 사용자만 경기에 참가할 수 있습니다."],
-  settings: ["설정", "새 회차에 적용되는 기본 규칙과 맵, 방송 화면입니다."],
-  setup: ["회차 준비", "오늘 참가할 사람을 고르고, 팀을 짜고, 바로 시작합니다."]
+  home: "경기 현황",
+  record: "기록·전적",
+  operate: "경기 운영",
+  roster: "명단·티어",
+  settings: "설정",
+  setup: "회차 준비"
 };
 
 function route() {
@@ -150,7 +150,7 @@ function route() {
   viewRoot.replaceChildren();
   const host = h("div", { class: `k-view k-${page}` });
   const head = PAGE_HEADS[page];
-  if (head) viewRoot.append(h("header", { class: "page-head" }, h("div", {}, h("h1", {}, head[0]), h("p", {}, head[1]))));
+  if (head) viewRoot.append(h("header", { class: "page-head" }, h("div", {}, h("h1", {}, head))));
   viewRoot.append(host);
   const views = {
     home: () => homeView(app, host),

@@ -219,12 +219,11 @@ export function setupView(app, root, { matchId }) {
       const missing = lines.filter((line) => !index.has(normalizeName(line)));
       result.replaceChildren(...[
         group("ok", "✅ 참가로 넣을 사람", hits.map((p) => p.name)),
-        missing.length ? group("new", "❓ 채널 사용자가 아니라 빠짐", missing,
-          h("small", {}, "채널에 가입해 승인받은 사람만 참가할 수 있습니다. 닉네임이 다르면 명단·티어에서 계정을 연결해 주세요.")) : null
+        missing.length ? group("new", "❓ 채널 사용자가 아니라 빠짐", missing) : null
       ].filter(Boolean));
     });
     modal({
-      title: "닉네임 붙여넣기", wide: true, sub: "채널 사용자와 이름이 같은 사람만 참가로 넣습니다.",
+      title: "닉네임 붙여넣기", wide: true,
       body: [h("div", { class: "k-two-pane" }, box, result),
         h("label", { class: "k-check" }, replace, h("span", {}, "지금 참가자를 비우고, 붙여넣은 사람으로 바꾸기"))],
       actions: [{ label: "참가로 넣기", run: async () => {
@@ -280,7 +279,6 @@ export function setupView(app, root, { matchId }) {
     ];
     modal({
       title: balance ? "티어 균형으로 짠 결과" : "완전 랜덤 결과", body, size: "xwide",
-      sub: "마음에 들면 확정하고, 아니면 다시 뽑으세요. 확정한 뒤에도 자리를 끌어서 바꿀 수 있습니다.",
       actions: [
         { label: "다시 뽑기", kind: "ghost", run: () => { d.seed += 1; setTimeout(() => autoFill(balance, relax), 0); return true; } },
         { label: "이대로 확정", run: () => { apply(); return true; } }
@@ -328,7 +326,6 @@ export function setupView(app, root, { matchId }) {
     update();
     modal({
       title: "경매 교체", wide: true,
-      sub: "실제 송금은 사이트 밖에서 합니다. 금액은 관리자만 볼 수 있고 점수에는 반영되지 않습니다.",
       body: [h("div", { class: "k-swap" }, field("선수 1", first), h("span", { "aria-hidden": "true" }, "⇄"), field("선수 2", second)),
         preview,
         h("div", { class: "k-two-pane even" }, field("지급하는 팀", payer), field("금액 (원)", amount)),
@@ -413,7 +410,7 @@ export function setupView(app, root, { matchId }) {
 
   async function rename(teamId) {
     const before = d.teams.find((t) => t.id === teamId);
-    const name = await askText("팀 이름", "비워 두면 첫 번째 선수 이름으로 자동으로 정해집니다.", { required: false, value: before.custom ? before.name : "" });
+    const name = await askText("팀 이름", "비워 두면 자동으로 정해집니다.", { required: false, value: before.custom ? before.name : "" });
     const team = d.teams.find((t) => t.id === teamId);
     if (name === null || !team) return;
     team.custom = Boolean(name);
@@ -519,8 +516,7 @@ export function setupView(app, root, { matchId }) {
               change();
             } }),
             h("span", {}, m.name),
-            h("i", { class: `k-group ${m.group}` }, GROUP_SHORT[m.group])))),
-          h("small", { class: "muted" }, "맵 추가·이름 변경은 설정 화면에서 합니다.")),
+            h("i", { class: `k-group ${m.group}` }, GROUP_SHORT[m.group]))))),
         rulesForm(d.rules, (key) => { if (key === "mode") { fitSlots(); ensureTeams(); commit(); } else change(); })) : null);
   }
 
@@ -611,7 +607,7 @@ export function setupView(app, root, { matchId }) {
       screen.redraw();
     } }, h("option", { value: "" }, "티어 정하기"), tiers().map((t) => h("option", { value: t.id }, t.name)));
     return h("section", { class: "panel k-untiered" },
-      h("h4", {}, `티어가 없는 ${untiered.length}명`, h("small", {}, "티어를 정하거나, 이번 회차에만 쓸 점수를 넣어 주세요.")),
+      h("h4", {}, `티어가 없는 ${untiered.length}명`),
       h("div", { class: "k-untiered-list" }, untiered.map((pid) => h("div", {},
         h("b", {}, people[pid].name), assign(pid), point(pid, "goal", "목표"), point(pid, "death", "사망")))));
   }
@@ -683,11 +679,9 @@ export function setupView(app, root, { matchId }) {
       ];
     } else if (target) {
       bar = [
-        h("span", {}, h("b", {}, `${target.t + 1}팀 ${target.s + 1}번 자리`), "에 넣을 사람을 왼쪽에서 누르세요. 다음 빈 자리로 이어집니다."),
+        h("span", {}, h("b", {}, `${target.t + 1}팀 ${target.s + 1}번 자리`), " 채우는 중"),
         button("그만 넣기", () => { target = null; screen.redraw(); }, "ghost small")
       ];
-    } else {
-      bar = h("span", { class: "muted" }, "빈 자리를 누르면 그 자리부터 채웁니다. 이름은 끌어 옮기거나, 누른 뒤 다른 자리를 누르면 바뀝니다. 팀 오른쪽 숫자는 티어 점수 합입니다(▲ 높음 · ▼ 낮음).");
     }
 
     // 휴대폰에서는 이름을 누르면 팀 목록이 아래에서 올라와, 위아래로 오가지 않고 넣는다.
@@ -724,7 +718,7 @@ export function setupView(app, root, { matchId }) {
           onclick: () => pick(pid)
         }, h("i", { class: tierClass(people[pid]) }, tierMark(people[pid])), people[pid].name)))) : null,
       pointsPanel(people),
-      h("div", { class: `k-pick ${who || target ? "on" : ""}` }, bar),
+      bar ? h("div", { class: "k-pick on" }, bar) : null,
       h("div", { class: `k-team-grid ${d.rules.mode}`, style: `--size:${size()}` }, cards),
       drawer);
   }

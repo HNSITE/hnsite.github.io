@@ -496,8 +496,7 @@ export function sheetView(app, root, { matchId, teamId }) {
       cycleHost,
       h("div", { class: "k-grid-wrap" }, table),
       h("div", { class: "k-grid-foot" },
-        hidden > 0 ? button(`＋ 라운드 더 보기 (${total + 1}~${rowCount()})`, () => { moreRows += 10; refresh(); }, "ghost small") : null,
-        h("p", { class: "muted k-help" }, "Enter·방향키로 이동 · 드래그나 Shift로 여러 칸 선택 후 Delete · 엑셀에서 복사해 붙여넣기(Ctrl+V) 가능"))
+        hidden > 0 ? button(`＋ 라운드 더 보기 (${total + 1}~${rowCount()})`, () => { moreRows += 10; refresh(); }, "ghost small") : null)
     ]);
   }
 

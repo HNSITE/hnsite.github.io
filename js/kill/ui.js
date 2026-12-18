@@ -27,8 +27,9 @@ export function h(tag, props, ...children) {
 export const button = (label, onclick, kind = "", extra = {}) =>
   h("button", { type: "button", class: `k-btn ${kind}`, onclick, ...extra }, label);
 
+// 입력 칸의 풀이(hint)는 화면에 깔지 않고, 마우스를 올렸을 때만 보여 준다.
 export const field = (label, control, hint) =>
-  h("label", { class: "k-field" }, h("span", {}, label), control, hint ? h("small", {}, hint) : null);
+  h("label", { class: "k-field", ...(hint ? { title: hint } : {}) }, h("span", {}, label), control);
 
 export function dateText(ms) {
   if (!ms) return "—";

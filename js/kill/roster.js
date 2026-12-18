@@ -113,7 +113,7 @@ export function rosterView(app, root) {
     draw();
     modal({
       title: "티어 설정", wide: true,
-      sub: "위에 있을수록 상위 티어입니다. 삭제한 티어의 참가자는 미배정이 됩니다. 진행 중인 회차에는 영향이 없습니다.",
+      sub: "삭제한 티어의 참가자는 미배정이 됩니다.",
       body: [host, button("+ 티어 추가", () => { list.push({ id: newId("r"), name: `${list.length}티어`, goal: 0, death: 0 }); draw(); }, "ghost")],
       actions: [{ label: "저장", run: async () => {
         for (const tier of list) {
@@ -165,8 +165,7 @@ export function rosterView(app, root) {
         h("textarea", { rows: "8", placeholder: "닉네임을 한 줄에 하나씩\n(엑셀에서 복사해 붙여넣기)", value: bulkText, "data-keep": "roster-bulk", "aria-label": "여러 닉네임 입력",
           oninput: (e) => { bulkText = e.target.value; } }),
         h("label", { class: "k-field" }, h("span", {}, "정할 티어"), tierPick),
-        button("티어 정하기", addBulk, "wide")),
-      h("p", { class: "muted k-help" }, "채널 가입을 승인하면 미배정에 바로 나타납니다. 이름을 눌러 여러 명을 고른 뒤 옮기거나, 끌어다 놓으세요. ‘계정 없음’은 경기에 참가할 수 없습니다. ✎에서 계정을 연결합니다."));
+        button("티어 정하기", addBulk, "wide")));
 
     const main = [
       h("div", { class: "k-toolbar" },
