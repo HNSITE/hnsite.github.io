@@ -32,7 +32,7 @@
       <header class="page-head">
         <div>
           <h1>빙고</h1>
-          <p id="lobbySubtitle">치킨 먹을 때마다 칸을 함께 체크해요.</p>
+          <p id="lobbySubtitle"></p>
         </div>
         <div class="page-actions">
           <input id="roomSearch" class="lobby-search" type="search" placeholder="방 이름 또는 방장 검색" autocomplete="off" aria-label="빙고방 검색" />
@@ -87,13 +87,12 @@
           <label class="auto-close-field">
             <span>자동 종료 예약 <span class="muted">(선택)</span></span>
             <input id="autoCloseAt" type="datetime-local" />
-            <small class="muted">예약 시간이 지난 뒤 누군가 앱을 열면 자동으로 종료됩니다.</small>
           </label>
 
           <div class="image-policy-box">
             <div>
               <strong>빙고 사진 (선택)</strong>
-              <p id="imageUploadStatus">방마다 1장. 큰 사진은 알아서 줄여서 저장합니다.</p>
+              <p id="imageUploadStatus"></p>
             </div>
             <label class="file-pick">사진 고르기<input id="roomImage" type="file" accept="image/*" /></label>
           </div>
@@ -102,7 +101,6 @@
           <div class="create-col">
           <fieldset class="participant-fieldset">
             <legend>참가자 선택</legend>
-            <p class="muted participant-help">채널 멤버 중에서 고릅니다.</p>
             <div class="participant-search-row">
               <input id="participantSearch" type="search" placeholder="이름 또는 이메일 검색" autocomplete="off" />
               <span id="participantSearchCount" class="list-count-text"></span>
@@ -119,7 +117,6 @@
             <div class="alphabet-options-head">
               <div>
                 <strong id="alphabetOptionsTitle">알파벳 배치 방식</strong>
-                <p>알파벳 빙고의 칸을 자동으로 섞거나 직접 지정할 수 있습니다.</p>
               </div>
               <select id="alphabetMode" aria-label="알파벳 배치 방식">
                 <option value="random" selected>무작위 배치</option>
@@ -127,13 +124,10 @@
               </select>
             </div>
 
-            <p id="alphabetModeHelp" class="muted alphabet-mode-help">A~Z를 섞어 배치합니다. 아래 미리보기에서 원하는 배치가 나올 때까지 다시 셔플할 수 있습니다.</p>
-
             <div id="randomAlphabetPanel" class="random-alphabet-panel">
               <div class="random-alphabet-title-row">
                 <div>
                   <strong>랜덤 배치 미리보기</strong>
-                  <p class="muted">현재 보이는 순서가 실제 빙고판에 그대로 적용됩니다.</p>
                 </div>
                 <div class="random-alphabet-actions">
                   <span id="randomAlphabetCount" class="list-count-text"></span>
@@ -150,7 +144,6 @@
                 <strong>알파벳 직접 지정</strong>
                 <span id="customAlphabetCount" class="list-count-text"></span>
               </div>
-              <p class="muted">각 칸에 A~Z 한 글자를 입력해주세요. 같은 알파벳을 여러 번 사용해도 됩니다.</p>
               <div class="alphabet-quick-tools">
                 <div class="alphabet-bulk-row">
                   <input id="alphabetBulkInput" type="text" placeholder="예: ABCDE 또는 A, B, C..." autocomplete="off" />
@@ -161,7 +154,6 @@
                   <button id="shuffleAlphabetButton" class="secondary compact-button" type="button">현재 값 섞기</button>
                   <button id="clearAlphabetButton" class="danger-outline compact-button" type="button">전체 비우기</button>
                 </div>
-                <p class="muted alphabet-paste-help">여러 글자를 복사한 뒤 첫 칸에 붙여넣어도 순서대로 입력됩니다.</p>
               </div>
               <div class="custom-alphabet-scroll">
                 <div id="customAlphabetGrid" class="custom-alphabet-grid" aria-label="알파벳 직접 입력"></div>
@@ -173,7 +165,6 @@
             <div class="alphabet-options-head">
               <div>
                 <strong id="textOptionsTitle">자유 텍스트 직접 지정</strong>
-                <p>숫자나 알파벳 대신 원하는 단어와 짧은 문구를 각 칸에 넣을 수 있습니다.</p>
               </div>
               <span id="customTextCount" class="list-count-text"></span>
             </div>
@@ -183,7 +174,6 @@
                 <button id="applyTextBulkButton" class="secondary compact-button" type="button">한번에 입력</button>
                 <button id="clearTextButton" class="danger-outline compact-button" type="button">전체 비우기</button>
               </div>
-              <p class="muted alphabet-paste-help">중복 입력이 가능하며 각 칸은 최대 20자입니다.</p>
             </div>
             <div class="custom-alphabet-scroll">
               <div id="customTextGrid" class="custom-text-grid" aria-label="자유 텍스트 직접 입력"></div>
@@ -191,7 +181,6 @@
           </section>
 
           <div class="form-footer-row">
-            <p class="muted">진행 중인 빙고방은 한 사람당 5개까지 만들 수 있습니다.</p>
             <button id="createRoomButton" type="submit">빙고방 생성</button>
           </div>
         </form>
