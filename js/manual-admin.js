@@ -1,5 +1,5 @@
 // 설명서: 관리자 부분
-// 설명서 문서에서 자동으로 만든 파일이에요. 고칠 때는 문서를 고친 뒤 다시 만들어요.
+// 설명서 문서에서 처음 만든 뒤로는 이 파일을 직접 고쳐요. (문서에서 다시 만들면 고친 내용이 사라져요.)
 export const body = [
   "<h2>관리자 편</h2>",
   "<p>관리자는 모임을 이끄는 사람이에요. 관리자에는 <strong>소유자</strong>와 <strong>관리자</strong>가 있어요.</p>",
@@ -55,7 +55,7 @@ export const body = [
   "<ol class=\"m-steps\"><li><strong>경기 운영</strong> 화면의 <strong>마감</strong>에서 <strong>■ 회차 종료</strong>를 눌러요.</li><li>\"회차를 종료할까요?\" 창에서 마지막 합계를 읽어요. 경고가 있으면 <strong>종료 사유 (필수)</strong>를 써요.</li><li><strong>종료 확정</strong>을 눌러요. 결과 화면이 열려요.</li></ol>",
   "<p>끝난 회차는 <strong>기록·전적</strong>에서 볼 수 있어요. <strong>CSV 내려받기 (엑셀)</strong>로 파일도 받을 수 있어요. 실수로 끝냈으면 결과 화면의 <strong>재개</strong>를 눌러 다시 진행해요.</p>",
   "<h4 class=\"m-sub\">회차 지우기</h4>",
-  "<div class=\"m-table\"><table><thead><tr><th>회차 상태</th><th>지우는 방법</th></tr></thead><tbody><tr><td>준비 중 (경기 시작 전)</td><td>회차 준비 화면의 <strong>회차 삭제</strong></td></tr><tr><td>진행 중</td><td>경기 운영의 <strong>이 회차 삭제</strong>. 사유를 써야 해요. 기록 화면에서 <strong>복구</strong>할 수 있어요.</td></tr><tr><td>끝난 회차</td><td>결과 화면의 <strong>삭제</strong>. 기록 화면에서 <strong>복구</strong>할 수 있어요.</td></tr></tbody></table></div>",
+  "<div class=\"m-table\"><table><thead><tr><th>회차 상태</th><th>지우는 방법</th></tr></thead><tbody><tr><td>준비 중 (경기 시작 전)</td><td><strong>경기 현황</strong>의 <strong>준비 중인 회차</strong> 목록에서 그 줄 오른쪽 <strong>삭제</strong>. 회차 준비 화면의 <strong>회차 삭제</strong>로도 지워요. 확인 창에서 <strong>삭제</strong>를 눌러요.</td></tr><tr><td>진행 중</td><td>경기 운영의 <strong>이 회차 삭제</strong>. 사유를 써야 해요. 기록 화면에서 <strong>복구</strong>할 수 있어요.</td></tr><tr><td>끝난 회차</td><td><strong>경기 현황</strong>의 <strong>최근 결과</strong>나 <strong>기록·전적</strong> 목록에서 그 줄 오른쪽 <strong>삭제</strong>. 결과 화면의 <strong>삭제</strong>로도 지워요. 사유를 써야 해요. 기록 화면에서 <strong>복구</strong>할 수 있어요.</td></tr></tbody></table></div>",
   "<h3>6. 방송 화면 (OBS)</h3>",
   "<p>방송을 할 때 순위표를 화면에 띄울 수 있어요. 방송 프로그램인 OBS에 주소를 붙여 넣어서 써요.</p>",
   "<ol class=\"m-steps\"><li><strong>관리</strong> 아래 <strong>설정</strong>이나 <strong>경기 운영</strong>에서 <strong>방송 화면</strong> 칸을 찾아요.</li><li>켜는 버튼을 누르면 \"방송 화면을 켤까요?\"가 나와요. 내용을 읽고 <strong>켜기</strong>를 눌러요.</li><li>켜지면 <strong>보여줄 것</strong>을 골라요: <strong>팀 순위</strong>, <strong>개인 킬</strong>, <strong>개인 딜</strong>, <strong>자동 전환</strong>(15초마다 팀과 개인이 번갈아 나와요).</li><li><strong>화면 모양</strong>을 골라요: <strong>가로</strong> 또는 <strong>세로</strong>.</li><li><strong>OBS 주소 복사</strong>를 눌러서 OBS에 붙여 넣어요. 배경이 투명해요. 시청자에게 보여 주는 주소는 <strong>시청자 주소 복사</strong>예요. 어두운 배경에 팀 순위가 나와요. <strong>열어 보기</strong>를 누르면 어떻게 보이는지 미리 볼 수 있어요.</li></ol>",

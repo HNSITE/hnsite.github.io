@@ -27,6 +27,8 @@ let currentUser = null;
 let observer = null;
 let syncQueued = false;
 let observerRunning = false;
+let manualPanelApi = null;
+let manualPanelChecked = false;
 
 const OBSERVER_OPTIONS = {
   childList: true,
@@ -163,6 +165,7 @@ function ensureShell() {
     manualLink.className = "manual-link hidden";
     manualLink.href = MANUAL_URL;
     manualLink.textContent = "사용설명서";
+    manualLink.addEventListener("click", onManualLinkClick);
     manualSlot.insertBefore(manualLink, manualSlot.firstChild);
   }
 
@@ -395,22 +398,91 @@ function renderContext() {
 }
 
 // 사용설명서는 승인된 채널 안에서만 보여 준다. (개발자는 어느 채널에서나)
-function renderManualLink() {
-  const link = document.getElementById("manualLink");
-  if (!link) return;
-
+// manager: 관리자 설명서를 볼 수 있는 사람(소유자·관리자·개발자)
+function manualAccess() {
   const developer =
     currentProfile?.platformRole === "developer" ||
     currentProfile?.role === "developer";
   const approved =
     developer || ["approved", "active"].includes(currentContext?.member?.status);
 
-  link.classList.toggle("hidden", !(currentContext?.channel && approved));
+  return {
+    allowed: Boolean(currentContext?.channel && approved),
+    manager: developer || (approved && ["owner", "admin"].includes(currentContext?.member?.role))
+  };
+}
+
+// 넓은 화면에서는 설명서를 오른쪽 패널로 열고, 좁은 화면에서는 설명서 화면으로 이동한다.
+function canDockManual() {
+  return currentPathName() !== "manual.html" && window.matchMedia("(min-width: 1024px)").matches;
+}
+
+async function loadManualPanel() {
+  manualPanelApi ||= await import("./manual-panel.js");
+  return manualPanelApi;
+}
+
+async function toggleManualPanel() {
+  const { allowed, manager } = manualAccess();
+  if (!allowed) return;
+
+  const panel = await loadManualPanel();
+  if (panel.isManualPanelOpen()) {
+    panel.closeManualPanel();
+  } else {
+    await panel.openManualPanel({ manager });
+  }
+}
+
+function onManualLinkClick(event) {
+  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!canDockManual()) return;
+
+  event.preventDefault();
+  // 패널을 열지 못하면 설명서 화면으로 이동한다.
+  toggleManualPanel().catch(() => {
+    location.href = MANUAL_URL;
+  });
+}
+
+// 다른 화면으로 옮겨 왔을 때, 패널을 열어 둔 채였다면 다시 연다.
+function restoreManualPanel(manager) {
+  if (!canDockManual()) return;
+
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem("hnsite:manual-panel") || "null");
+  } catch {
+    return;
+  }
+  if (!saved?.open) return;
+
+  loadManualPanel()
+    .then((panel) => panel.openManualPanel({ manager, restore: true }))
+    .catch(() => {});
+}
+
+function renderManualLink() {
+  const link = document.getElementById("manualLink");
+  if (!link) return;
+
+  const { allowed, manager } = manualAccess();
+  link.classList.toggle("hidden", !allowed);
 
   if (currentPathName() === "manual.html") {
     link.setAttribute("aria-current", "page");
   } else {
     link.removeAttribute("aria-current");
+  }
+
+  if (manualPanelApi) {
+    manualPanelApi.syncManualPanelAccess({ allowed, manager });
+  }
+
+  if (allowed && !manualPanelChecked) {
+    manualPanelChecked = true;
+    restoreManualPanel(manager);
   }
 }
 
@@ -654,6 +726,11 @@ window.addEventListener("hnsite:channel-updated", (event) => {
 // 승인을 받으면 곧바로 사용설명서가 보이게 한다.
 window.addEventListener("hnsite:membership-updated", () => {
   renderManualLink();
+});
+
+// 패널이 열리고 닫힐 때 메뉴의 사용설명서 표시를 맞춘다.
+window.addEventListener("hnsite:manual-panel", (event) => {
+  document.getElementById("manualLink")?.setAttribute("aria-expanded", event.detail?.open ? "true" : "false");
 });
 
 if (nav && header) {

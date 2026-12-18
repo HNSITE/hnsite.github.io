@@ -5,6 +5,7 @@ import { initChannelMemberApproval } from "./channel-members.js";
 import { initDeveloperChannelTools } from "./developer-channel-tools.js";
 import { initChannelOwnerTools } from "./channel-owner-tools.js";
 import { setTopbarContext } from "./topbar-menu.js";
+import { manualHtml, VIEW_LABEL } from "./manual-view.js";
 import {
   displayRole,
   isChannelManager,
@@ -31,38 +32,6 @@ const manualDoc = document.getElementById("manualDoc");
 const manualToc = document.getElementById("manualToc");
 const manualRole = document.getElementById("manualRole");
 const manualSwitch = document.getElementById("manualSwitch");
-
-const VIEW_LABEL = {
-  admin: "관리자 설명서",
-  user: "일반 사용자 설명서"
-};
-
-const contentCache = {};
-
-async function loadParts(view) {
-  if (!contentCache.common) contentCache.common = await import("./manual-common.js");
-  if (!contentCache[view]) {
-    contentCache[view] = await import(view === "admin" ? "./manual-admin.js" : "./manual-user.js");
-  }
-  return { common: contentCache.common, role: contentCache[view] };
-}
-
-function buildHtml(view, { common, role }) {
-  const troubleAll = view === "admin"
-    ? common.troubleAll.map((html) => html.replaceAll("관리자에게 말해요", "소유자나 개발자에게 말해요"))
-    : common.troubleAll;
-
-  return [
-    ...common.intro,
-    ...common.start,
-    ...role.body,
-    "<h2>막혔을 때 해결하기</h2>",
-    `<p>${role.troubleIntro}</p>`,
-    ...troubleAll,
-    ...role.trouble,
-    ...common.glossary
-  ].join("\n");
-}
 
 function buildToc() {
   const headings = [...manualDoc.querySelectorAll("h2, h3")];
@@ -106,8 +75,7 @@ function buildToc() {
 }
 
 async function showView(view) {
-  const parts = await loadParts(view);
-  manualDoc.innerHTML = buildHtml(view, parts);
+  manualDoc.innerHTML = await manualHtml(view);
   manualRole.textContent = VIEW_LABEL[view];
   buildToc();
 
