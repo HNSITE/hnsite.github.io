@@ -3,8 +3,21 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs
+  getDocs,
+  limit,
+  query,
+  where
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
+
+// 한 사람이 소유할 수 있는 채널은 1개. 개발자가 채널을 만들 때 이미 소유한 채널이 있는지 찾는다.
+export async function findOwnedChannel(ownerUid) {
+  if (!ownerUid) return null;
+  const snapshot = await getDocs(
+    query(collection(db, "channels"), where("ownerUid", "==", ownerUid), limit(1))
+  );
+  if (snapshot.empty) return null;
+  return { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
+}
 
 export function normalizeUniqueName(value) {
   return String(value || "")

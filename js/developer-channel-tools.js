@@ -20,6 +20,7 @@ import { showConfirm } from "./ui-dialog.js";
 import { openChannelMemberManagement } from "./channel-members.js";
 import {
   channelNameRegistryRef,
+  findOwnedChannel,
   isChannelNameAvailable,
   uniqueNameKey,
   validateChannelName
@@ -409,6 +410,8 @@ async function createChannel(event) {
   submit.textContent = "생성 중...";
 
   try {
+    if (await findOwnedChannel(ownerUid)) throw new Error("OWNER_HAS_CHANNEL");
+
     const nameAvailability = await isChannelNameAvailable(name);
     if (!nameAvailability.available) throw new Error("CHANNEL_NAME_TAKEN");
     const nameKey = nameAvailability.key;
@@ -503,7 +506,11 @@ async function createChannel(event) {
     closeCreateModal();
   } catch (error) {
     console.error("채널 생성 실패", error);
-    message.textContent = error.message === "CHANNEL_NAME_TAKEN" ? "이미 사용 중인 채널 이름입니다." : firebaseErrorMessage(error, "채널 생성에 실패했습니다.");
+    message.textContent = error.message === "CHANNEL_NAME_TAKEN"
+      ? "이미 사용 중인 채널 이름입니다."
+      : error.message === "OWNER_HAS_CHANNEL"
+        ? "이미 채널을 소유한 사용자입니다."
+        : firebaseErrorMessage(error, "채널 생성에 실패했습니다.");
   } finally {
     submit.disabled = false;
     submit.textContent = "채널 생성";
@@ -579,6 +586,15 @@ function renderRequests() {
       if (!ownerUsersByUid.has(request.requesterUid)) {
         message.textContent = "신청 사용자를 채널 소유자 목록에서 찾을 수 없습니다.";
         return;
+      }
+      try {
+        if (await findOwnedChannel(request.requesterUid)) {
+          message.textContent = "이미 채널을 소유한 사용자입니다.";
+          message.classList.remove("success");
+          return;
+        }
+      } catch (error) {
+        console.error("소유 채널 확인 실패", error);
       }
       selectedRequestUid = request.requesterUid;
       closeRequestsModal();

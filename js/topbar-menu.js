@@ -1,7 +1,7 @@
 const nav = document.querySelector(".topbar-user");
 const header = nav?.closest(".app-topbar");
 
-const MANUAL_URL = "https://claude.ai/artifact/7XF9ELye7fJ79UqkZszeDs";
+const MANUAL_URL = "./manual.html";
 
 const MANAGE_ACTION_IDS = [
   "globalChannelManagementButton",
@@ -159,10 +159,9 @@ function ensureShell() {
   if (manualSlot && !document.getElementById("manualLink")) {
     const manualLink = document.createElement("a");
     manualLink.id = "manualLink";
-    manualLink.className = "manual-link";
+    // 채널에 들어온 뒤에만 보인다. 채널 정보가 정해지면 renderContext가 보여 준다.
+    manualLink.className = "manual-link hidden";
     manualLink.href = MANUAL_URL;
-    manualLink.target = "_blank";
-    manualLink.rel = "noopener noreferrer";
     manualLink.textContent = "사용설명서";
     manualSlot.insertBefore(manualLink, manualSlot.firstChild);
   }
@@ -392,6 +391,27 @@ function renderContext() {
 
   renderPrimaryLinks();
   renderProfile();
+  renderManualLink();
+}
+
+// 사용설명서는 승인된 채널 안에서만 보여 준다. (개발자는 어느 채널에서나)
+function renderManualLink() {
+  const link = document.getElementById("manualLink");
+  if (!link) return;
+
+  const developer =
+    currentProfile?.platformRole === "developer" ||
+    currentProfile?.role === "developer";
+  const approved =
+    developer || ["approved", "active"].includes(currentContext?.member?.status);
+
+  link.classList.toggle("hidden", !(currentContext?.channel && approved));
+
+  if (currentPathName() === "manual.html") {
+    link.setAttribute("aria-current", "page");
+  } else {
+    link.removeAttribute("aria-current");
+  }
 }
 
 function setTextIfChanged(element, value) {
@@ -629,6 +649,11 @@ window.addEventListener("hnsite:profile-updated", (event) => {
 
 window.addEventListener("hnsite:channel-updated", (event) => {
   updateTopbarChannel(event.detail?.channel || null);
+});
+
+// 승인을 받으면 곧바로 사용설명서가 보이게 한다.
+window.addEventListener("hnsite:membership-updated", () => {
+  renderManualLink();
 });
 
 if (nav && header) {

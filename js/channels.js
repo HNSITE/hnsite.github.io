@@ -41,6 +41,7 @@ import {
 
 import {
   channelNameRegistryRef,
+  findOwnedChannel,
   isChannelNameAvailable,
   resolveChannelByName,
   uniqueNameKey,
@@ -2469,6 +2470,10 @@ async function createChannel(
 
   try {
 
+    if (await findOwnedChannel(ownerUid)) {
+      throw new Error("OWNER_HAS_CHANNEL");
+    }
+
     const nameAvailability =
       await isChannelNameAvailable(
         name
@@ -2800,10 +2805,12 @@ async function createChannel(
     setCreateMessage(
       error.message === "CHANNEL_NAME_TAKEN"
         ? "이미 사용 중인 채널 이름입니다."
-        : firebaseErrorMessage(
-            error,
-            "채널 생성에 실패했습니다."
-          )
+        : error.message === "OWNER_HAS_CHANNEL"
+          ? "이미 채널을 소유한 사용자입니다."
+          : firebaseErrorMessage(
+              error,
+              "채널 생성에 실패했습니다."
+            )
     );
 
   } finally {
@@ -2829,6 +2836,50 @@ createChannelForm
    일반 사용자 채널 생성 신청
 ========================================================= */
 
+/*
+ * 한 사람이 소유할 수 있는 채널은 1개.
+ * 내가 소유한 채널이 아직 남아 있으면 true.
+ */
+async function myOwnedChannelExists() {
+
+  const ownedSnapshot =
+    await getDocs(
+      query(
+        collection(
+          db,
+          "users",
+          currentUser.uid,
+          "memberships"
+        ),
+        where(
+          "role",
+          "==",
+          "owner"
+        )
+      )
+    );
+
+
+  for (const item of ownedSnapshot.docs) {
+
+    const channelSnapshot =
+      await getDoc(
+        doc(
+          db,
+          "channelDirectory",
+          item.id
+        )
+      );
+
+    if (channelSnapshot.exists()) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+
 async function syncMyChannelCreationRequestButton() {
 
   if (
@@ -2842,6 +2893,21 @@ async function syncMyChannelCreationRequestButton() {
 
 
   try {
+
+    const ownsChannel =
+      await myOwnedChannelExists();
+
+    requestChannelCreationButton
+      .classList
+      .toggle(
+        "hidden",
+        ownsChannel
+      );
+
+    if (ownsChannel) {
+      return;
+    }
+
 
     const snapshot =
       await getDoc(
@@ -2887,6 +2953,27 @@ async function requestChannelCreation() {
     )
   ) {
     return;
+  }
+
+  try {
+
+    if (await myOwnedChannelExists()) {
+
+      setMessage(
+        "이미 채널을 소유하고 있습니다."
+      );
+
+      await syncMyChannelCreationRequestButton();
+
+      return;
+    }
+
+  } catch (error) {
+
+    console.error(
+      "소유 채널 확인 실패",
+      error
+    );
   }
 
   const confirmed = await showConfirm(
