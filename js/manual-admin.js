@@ -62,6 +62,7 @@ export const body = [
   "<h3>6. 방송 화면 (OBS)</h3>",
   "<p>방송을 할 때 순위표를 화면에 띄울 수 있어요. 방송 프로그램인 OBS에 주소를 붙여 넣어서 써요.</p>",
   "<ol class=\"m-steps\"><li><strong>관리</strong> 아래 <strong>설정</strong>이나 <strong>경기 운영</strong>에서 <strong>방송 화면</strong> 칸을 찾아요.</li><li>켜는 버튼을 누르면 \"방송 화면을 켤까요?\"가 나와요. 내용을 읽고 <strong>켜기</strong>를 눌러요.</li><li>켜지면 <strong>보여줄 것</strong>을 골라요: <strong>팀 순위</strong>, <strong>개인 킬</strong>, <strong>개인 딜</strong>, <strong>자동 전환</strong>(15초마다 팀과 개인이 번갈아 나와요). 무료 채널은 <strong>팀 순위</strong>만 고를 수 있고, 나머지에는 🔒가 붙어요.</li><li><strong>화면 모양</strong>을 골라요: <strong>가로</strong> 또는 <strong>세로</strong>.</li><li><strong>OBS 주소 복사</strong>를 눌러서 OBS에 붙여 넣어요. 배경이 투명해요. 시청자에게 보여 주는 주소는 <strong>시청자 주소 복사</strong>예요. 어두운 배경에 팀 순위가 나와요. <strong>열어 보기</strong>를 누르면 어떻게 보이는지 미리 볼 수 있어요.</li></ol>",
+  "<p>점수만 비교하는 회차는 목표와 막대 없이 점수와 순위만 나와요. 점수 옆에는 <strong>점</strong>이, 개인 순위에는 킬·딜 같은 단위가 붙어요.</p>",
   "<p>방송 화면을 켜면 로그인하지 않은 사람도 팀 점수, 선수 기록, 가점·패널티를 준 이유와 처리한 사람 이름을 볼 수 있어요. 켜기 전에 꼭 확인해요. 끄면 \"지금은 공개하지 않는 순위표입니다.\"가 나와요.</p>",
   "<h3>7. 빙고방 만들고 꾸리기</h3>",
   "<h4 class=\"m-sub\">빙고방 만들기</h4>",
