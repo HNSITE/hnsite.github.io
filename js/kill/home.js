@@ -4,6 +4,7 @@ import * as store from "./store.js";
 import { MODE_LABEL, STATUS_LABEL, rankTeams } from "./calc.js";
 import { ruleList } from "./forms.js";
 import { askText, button, dateText, h, liveView, rankTable, run } from "./ui.js";
+import { rowDeleteButton } from "./round-actions.js";
 
 export async function createNewMatch(app) {
   const count = app.matches.length + 1;
@@ -76,17 +77,22 @@ export function homeView(app, root) {
     if (app.isManager && drafts.length) {
       lower.push(h("section", { class: "panel" },
         h("h3", {}, "준비 중인 회차"),
-        drafts.map((m) => h("button", { type: "button", class: "k-item", onclick: () => app.go(`setup/${m.id}`) },
-          h("b", {}, m.title), h("span", {}, `${MODE_LABEL[m.rules.mode]} · 참가 ${m.candidates?.length || 0}명 · ${m.teams?.length || 0}팀`), h("em", {}, "이어서 준비 ›")))));
+        drafts.map((m) => h("div", { class: "k-item-row" },
+          h("button", { type: "button", class: "k-item", onclick: () => app.go(`setup/${m.id}`) },
+            h("b", {}, m.title), h("span", {}, `${MODE_LABEL[m.rules.mode]} · 참가 ${m.candidates?.length || 0}명 · ${m.teams?.length || 0}팀`), h("em", {}, "이어서 준비 ›")),
+          rowDeleteButton(m)))));
     }
 
     if (ended.length) {
       lower.push(h("section", { class: "panel" },
         h("div", { class: "k-title-row" }, h("h3", {}, "최근 결과"), button("전체 기록 ›", () => app.go("record"), "ghost")),
-        ended.slice(0, 5).map((m) => h("button", { type: "button", class: "k-item", onclick: () => app.go(`match/${m.id}`) },
-          h("b", {}, m.title),
-          h("span", {}, `🏆 ${m.result?.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ") || "우승 없음"}`),
-          h("em", {}, `${STATUS_LABEL[m.status]} · ${dateText(m.endedAt)}`)))));
+        ended.slice(0, 5).map((m) => {
+          const item = h("button", { type: "button", class: "k-item", onclick: () => app.go(`match/${m.id}`) },
+            h("b", {}, m.title),
+            h("span", {}, `🏆 ${m.result?.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ") || "우승 없음"}`),
+            h("em", {}, `${STATUS_LABEL[m.status]} · ${dateText(m.endedAt)}`));
+          return app.isManager ? h("div", { class: "k-item-row" }, item, rowDeleteButton(m)) : item;
+        })));
     }
     if (live) return h("div", { class: "k-live k-playing" }, h("div", { class: "k-live-main" }, live.main), h("aside", { class: "k-live-side" }, live.side, lower));
     if (lower.length) out.push(h("div", { class: `k-split${lower.length > 1 ? "" : " one"}` }, lower));

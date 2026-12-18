@@ -6,6 +6,7 @@ import {
 } from "./calc.js";
 import { ruleList, rulesSummary } from "./forms.js";
 import { askText, button, dateText, download, h, liveView, modal, rankTable, run, showConfirm } from "./ui.js";
+import { rowDeleteButton } from "./round-actions.js";
 
 const myTeamIn = (app, match) => {
   const pid = app.myPid();
@@ -141,11 +142,13 @@ export function recordView(app, root) {
       const mine = myTeamIn(app, m);
       const winners = m.result?.teams.filter((t) => t.rank === 1).map((t) => t.name).join(", ");
       const champions = (m.result?.teams || []).filter((t) => t.rank === 1).flatMap((t) => t.players.map((p) => p.name)).join(" · ");
-      return h("button", { type: "button", class: `k-past ${m.status}`, onclick: () => app.go(`match/${m.id}`) },
+      const card = h("button", { type: "button", class: `k-past ${m.status}`, onclick: () => app.go(`match/${m.id}`) },
         h("em", {}, `${MODE_LABEL[m.rules.mode]} · ${dateText(m.startedAt || m.endedAt)}`),
         h("b", {}, m.title),
         h("span", {}, m.status === "ended" ? `🏆 ${winners || "우승 팀 없음"}` : STATUS_LABEL[m.status], champions ? h("i", {}, champions) : null),
         h("small", {}, mine ? `내 팀 ${mine.name} · ${mine.rank ? `${mine.rank}위` : "서렌"} · ${mine.score}점` : m.result ? `${m.result.teams.length}팀 참가` : ""));
+      // 관리자는 목록에서 바로 지울 수 있다.
+      return app.isManager && m.status === "ended" ? h("div", { class: "k-past-row" }, card, rowDeleteButton(m)) : card;
     };
 
     // 지난 회차 전체를 한눈에: 몇 번 했는지, 누가 많이 이겼는지, 최근 우승은 누구인지.
