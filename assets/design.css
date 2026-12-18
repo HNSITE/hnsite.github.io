@@ -234,5 +234,19 @@ body.app-page #loadingPanel :is(button,a){margin:18px 4px 0}
 body.app-page .hn-wait-inline{text-align:center;padding:22px 10px}
 body.app-page #loadingPanel>h2:only-child::before,body.app-page .hn-wait::before,body.app-page .hn-wait-inline::before{content:"";display:block;width:40px;height:40px;margin:0 auto 16px;box-sizing:border-box;border:4px solid var(--d-line);border-top-color:var(--d-primary);border-radius:50%;animation:hn-spin .8s linear infinite}
 body.app-page .hn-wait-inline::before{width:28px;height:28px;margin-bottom:10px;border-width:3px}
+/* 관리 메뉴: "이 채널"과 "플랫폼 전체"로 묶는다. 플랫폼 쪽은 개발자에게만 생긴다. */
+.topbar-manage-group{display:flex;flex-direction:column}
+.topbar-manage-group.hidden{display:none}
+.topbar-manage-group+.topbar-manage-group{margin-top:6px;padding-top:6px;border-top:1px solid var(--d-line)}
+.topbar-manage-label{margin:0;padding:8px 11px 4px;color:var(--d-muted);font-size:11px;font-weight:800;letter-spacing:.04em}
+
+/* 개발자 관리 창 */
+.dev-admin-body{display:grid;gap:18px;align-content:start;min-height:0;padding:14px 24px 22px;overflow:auto}
+.dev-admin-list{display:grid;gap:8px;align-content:start}
+.dev-admin-list h3{margin:0 0 2px;color:var(--d-text);font-size:15px;font-weight:800}
+.dev-admin-list h3 b{margin-left:8px;color:var(--d-muted)}
+.dev-admin-list input[type="search"]{box-sizing:border-box;width:100%;height:42px;padding:0 14px;border:1px solid var(--d-line-strong);border-radius:12px;background:var(--d-card);color:var(--d-text);font:inherit;font-size:15px}
+.dev-admin-me{display:inline-block;padding:3px 12px;border-radius:999px;background:var(--d-soft);color:var(--d-deep);font-size:13px;font-weight:800}
+
 @keyframes hn-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){body.app-page #loadingPanel>h2:only-child::before,body.app-page .hn-wait::before,body.app-page .hn-wait-inline::before{animation-duration:2.4s}}

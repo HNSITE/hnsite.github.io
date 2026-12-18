@@ -1,0 +1,62 @@
+/* 요금제 화면. 색은 사이트 공통 변수(--d-*)를 쓰고, 이용 중·만료 표시색만 따로 둔다. */
+
+body.app-page .pricing-wrap{max-width:1040px;grid-template-columns:minmax(0,1fr)}
+.pricing-wrap>div{min-width:0}
+
+.pricing-wrap{
+  --pr-on-bg:#e2f4ea;--pr-on:#12704a;
+  --pr-bad-bg:#fde8ee;--pr-bad:#a81f3d;
+  --pr-rec-bg:#efe9ff;--pr-rec:#5b3fc4;
+}
+body[data-theme="dark"] .pricing-wrap{
+  --pr-on-bg:#14382a;--pr-on:#6ee7a8;
+  --pr-bad-bg:#431b27;--pr-bad:#ff93a8;
+  --pr-rec-bg:#2b2350;--pr-rec:#c4b2ff;
+}
+
+/* 카드 두 장 */
+.pr-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch;margin-bottom:20px}
+.pr-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;padding:28px;border:1px solid var(--d-line-strong);border-radius:20px;background:var(--d-card);color:var(--d-text)}
+.pr-card.paid{border-color:var(--d-primary);box-shadow:0 8px 28px rgba(125,101,206,.14)}
+.pr-card.mine{border-width:2px;padding:27px}
+.pr-card header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px}
+.pr-card h2{margin:0;font-size:26px;font-weight:800;line-height:1.2;color:var(--d-text)}
+.pr-price{display:flex;align-items:baseline;gap:6px;margin:18px 0 20px;padding-bottom:20px;border-bottom:1px solid var(--d-line)}
+.pr-price b{font-size:34px;font-weight:800;letter-spacing:-.02em;color:var(--d-text)}
+.pr-price span{color:var(--d-muted);font-size:15px;font-weight:700}
+.pr-card ul{flex:1 1 auto;display:grid;align-content:start;gap:11px;margin:0 0 4px;padding:0;list-style:none}
+.pr-card li{position:relative;padding-left:24px;font-size:15px;font-weight:600;line-height:1.45;color:var(--d-text)}
+.pr-card li::before{content:"";position:absolute;left:2px;top:.42em;width:12px;height:7px;border-left:2.5px solid var(--d-primary);border-bottom:2.5px solid var(--d-primary);transform:rotate(-45deg)}
+.pr-card li.lead{padding-left:0;color:var(--d-deep);font-weight:800}
+.pr-card li.lead::before{display:none}
+.pr-actions{display:flex;gap:10px;margin-top:22px}
+.pr-btn{display:flex;flex:1 1 auto;align-items:center;justify-content:center;box-sizing:border-box;min-height:48px;margin:0;padding:0 20px;border:0;border-radius:12px;background:var(--d-primary);color:#fff;font:inherit;font-size:16px;font-weight:800;text-decoration:none;box-shadow:none;transform:none;cursor:pointer}
+.pr-btn:hover:not(:disabled):not(.done){filter:brightness(1.08)}
+.pr-btn:disabled{opacity:.55;cursor:default}
+.pr-btn.done{background:var(--d-soft);color:var(--d-deep);cursor:default}
+.pr-btn.ghost{flex:0 0 auto;border:1px solid var(--d-line-strong);background:var(--d-card);color:var(--d-muted)}
+
+.pr-toast{position:fixed;left:50%;bottom:32px;z-index:1100;transform:translateX(-50%);padding:12px 20px;border-radius:12px;background:#272338;color:#fff;font-size:14px;font-weight:700;box-shadow:0 8px 24px rgba(20,16,36,.3)}
+.pr-toast.bad{background:#a81f3d}
+
+.pr-pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:800;white-space:nowrap}
+.pr-pill.on{background:var(--pr-on-bg);color:var(--pr-on)}
+.pr-pill.bad{background:var(--pr-bad-bg);color:var(--pr-bad)}
+.pr-pill.rec{background:var(--pr-rec-bg);color:var(--pr-rec)}
+
+/* 비교표 */
+.pr-compare{padding:8px 24px 16px}
+.pr-table{width:100%;min-width:0;border-collapse:collapse;font-size:15px;color:var(--d-text)}
+.pr-table th,.pr-table td{padding:13px 14px;border-bottom:1px solid var(--d-line);text-align:left}
+.pr-table thead th{padding-top:18px;border-bottom:2px solid var(--d-line);color:var(--d-muted);font-size:14px;font-weight:800}
+.pr-table td:nth-child(n+2),.pr-table thead th:nth-child(n+2){width:22%;text-align:center}
+.pr-table tr.group th{padding-top:22px;padding-bottom:8px;border-bottom:2px solid var(--d-line);color:var(--d-deep);font-size:14px;font-weight:800}
+.pr-table tbody tr:not(.group) td:first-child{font-weight:600}
+.pr-table td.cur,.pr-table th.cur{background:var(--d-soft);color:var(--d-deep);font-weight:800}
+.pr-table tr.group th{background:transparent}
+
+@media (max-width:760px){
+  .pr-cards{grid-template-columns:minmax(0,1fr)}
+  .pr-compare{padding:4px 12px 12px}
+  .pr-table th,.pr-table td{padding:11px 8px;font-size:14px}
+}

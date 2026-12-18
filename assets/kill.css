@@ -937,3 +937,13 @@ body[data-feature="kill"] .k-team-card header .k-btn.k-tie.on{border-color:var(-
 .k-board-panel .k-board-choice .k-seg .k-btn{flex:1 1 auto;padding:7px 6px}
 .k-board-panel .k-title-row{margin-bottom:0}
 .k-board-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+
+/* 무료·유료 등급: 잠긴 버튼, 잠금 표시, 등급 이름표 */
+.k-btn.locked{border-style:dashed;color:var(--k-muted)}
+.k-chip.lock{background:var(--k-warn-bg);color:var(--k-warn)}
+h3 .k-chip.lock{margin-left:10px;vertical-align:middle}
+body.app-page .app-topbar .k-nav .k-plan.free,.k-nav .k-plan.free{color:var(--k-warn)}
+body.app-page .app-topbar .k-nav .k-plan.expired,.k-nav .k-plan.expired{color:var(--k-bad)}
+/* 등급 이름표는 요금제 화면으로 가는 링크 */
+.k-nav a.k-plan{text-decoration:none;cursor:pointer}
+.k-nav a.k-plan:hover{text-decoration:underline}
