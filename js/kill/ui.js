@@ -190,9 +190,11 @@ export function liveView(root, render) {
 
 export function rankTable(rows, { mine, onPick, compact = false, more = [] } = {}) {
   if (!rows.length) return h("p", { class: "k-empty" }, "아직 팀이 없습니다.");
+  // 모든 팀에 목표가 없으면(기준 점수 0) 목표·달성률 칸을 빼고 점수만 보여 준다.
+  const goals = rows.some((row) => !row.score.open);
   const head = compact
-    ? ["순위", "팀", "점수", "달성률"]
-    : ["순위", "팀", "점수 / 목표", "달성률", "경기", "치킨", "킬(순수)", "불판", ...more.map(([label]) => label)];
+    ? ["순위", "팀", "점수", ...(goals ? ["달성률"] : [])]
+    : ["순위", "팀", goals ? "점수 / 목표" : "점수", ...(goals ? ["달성률"] : []), "경기", "치킨", "킬(순수)", "불판", ...more.map(([label]) => label)];
   return h("div", { class: "k-scroll" }, h("table", { class: "k-table k-rank" },
     h("thead", {}, h("tr", {}, head.map((label) => h("th", {}, label)))),
     h("tbody", {}, rows.map(({ team, score, rank }) => {
@@ -205,8 +207,9 @@ export function rankTable(rows, { mine, onPick, compact = false, more = [] } = {
       return h("tr", { class: `${team.id === mine ? "mine" : ""} ${out ? "out" : ""}` },
         h("td", { class: `place p${rank}` }, out ? "서렌" : rank),
         name,
-        h("td", { class: "num" }, h("b", {}, score.score), compact ? null : h("span", { class: "muted" }, ` / ${score.target}`)),
-        h("td", { class: "num" },
+        h("td", { class: "num" }, h("b", {}, score.score), compact || score.open ? null : h("span", { class: "muted" }, ` / ${score.target}`)),
+        // 목표가 없는 팀은 달성률 없이 점수만 보여 준다.
+        !goals ? null : score.open ? h("td", { class: "num" }, h("span", { class: "muted" }, "—")) : h("td", { class: "num" },
           h("span", {}, `${score.pct.toFixed(2)}%`),
           h("span", { class: "k-bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100))}%` })),
           // 달성률이 100%를 넘어도 목표에는 모자랄 수 있어, 남은 점수를 함께 적는다.

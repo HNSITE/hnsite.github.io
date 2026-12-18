@@ -292,21 +292,22 @@ export function sheetView(app, root, { matchId, teamId }) {
         statusNode()),
       h("p", { class: "k-sheet-players" }, current.players.filter(Boolean).map((p) => h("span", {}, p.name, h("small", {}, p.tierName || "미배정")))),
       // 간편 입력에서는 긴 점수판 대신 한 줄 요약만 보여 준다.
-      h("p", { class: "k-sheet-sub" }, h("b", {}, `${score.score} / ${score.target}점`), ` · ${score.reached ? "목표 달성" : `${score.remain}점 남음`} · ${mine?.rank ? `${mine.rank}위` : "순위 없음"}`, preview ? [" · ", preview.cloneNode(true)] : null)
+      h("p", { class: "k-sheet-sub" }, h("b", {}, score.open ? `${score.score}점` : `${score.score} / ${score.target}점`),
+        score.open ? "" : ` · ${score.reached ? "목표 달성" : `${score.remain}점 남음`}`, ` · ${mine?.rank ? `${mine.rank}위` : "순위 없음"}`, preview ? [" · ", preview.cloneNode(true)] : null)
     );
     statsHost.replaceChildren(
       h("div", { class: "k-scorebox" },
         h("small", {}, "현재 점수"),
-        h("p", {}, h("b", {}, score.score), h("span", {}, ` / 목표 ${score.target}점`)),
-        h("span", { class: "k-bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
-        h("strong", { class: score.reached ? "done" : "" }, score.reached ? "🎯 목표 달성" : `목표까지 ${score.remain}점`),
+        h("p", {}, h("b", {}, score.score), h("span", {}, score.open ? "점" : ` / 목표 ${score.target}점`)),
+        score.open ? null : h("span", { class: "k-bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
+        score.open ? null : h("strong", { class: score.reached ? "done" : "" }, score.reached ? "🎯 목표 달성" : `목표까지 ${score.remain}점`),
         preview),
       h("dl", { class: "k-facts" },
         fact("순위", mine?.rank ? `${mine.rank}위` : "—", `${teams().length}팀 중`),
-        fact("달성률", `${score.pct.toFixed(2)}%`, "기준 점수 대비"),
+        score.open ? null : fact("달성률", `${score.pct.toFixed(2)}%`, "기준 점수 대비"),
         fact("경기 · 치킨", `${score.rounds} · ${score.chickens}`),
         fact("불판", `${current.resets}회`),
-        fact("기준 점수", score.base, score.extra ? `최소 보정 +${score.extra}` : `목표 ${rules().goalPct / 100}%`))
+        score.open ? null : fact("기준 점수", score.base, score.extra ? `최소 보정 +${score.extra}` : `목표 ${rules().goalPct / 100}%`))
     );
   }
 

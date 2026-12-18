@@ -2,7 +2,7 @@
 
 import * as store from "./store.js";
 import {
-  GROUP_LABEL, TEAM_SIZE, autoTeamName, hasPartialInput, botExceedsKills, newId, normalizeName, num, parseCount, rankTeams, teamBase
+  GROUP_LABEL, TEAM_SIZE, autoTeamName, hasPartialInput, botExceedsKills, newId, normalizeName, num, parseCount, rankTeams
 } from "./calc.js";
 import { boardPanel } from "./broadcast.js";
 import { ruleList, rulesForm } from "./forms.js";
@@ -68,7 +68,6 @@ export function operateView(app, root) {
       body: [form, h("section", { class: "k-apply" }, h("h3", {}, "적용하면"), preview), field("변경 사유 (필수)", reason)],
       actions: [{ label: "규칙 적용", run: async () => {
         if (!reason.value.trim()) { toast("변경 사유를 입력해 주세요.", "error"); return false; }
-        if (app.teams(match.id).some((team) => teamBase(team.players, rules).base <= 0)) { toast("기준 점수가 0이 되는 팀이 있어 적용할 수 없습니다.", "error"); return false; }
         return Boolean(await run(() => store.changeRules(match.id, rules, reason.value.trim()), "적용했습니다."));
       } }]
     });
@@ -128,7 +127,7 @@ export function operateView(app, root) {
         if (!id) return h("p", { class: "k-slot empty" }, h("i", {}, i + 1), "왼쪽에서 선수를 고르세요");
         return h("div", { class: "k-slot" }, h("i", {}, i + 1), h("b", {}, person(id).name),
           tierOf(id) ? h("small", {}, `목표 ${tierOf(id).goal} · 사망 −${tierOf(id).death}`)
-            : h("span", {}, ["goal", "death"].map((key) => h("input", { type: "number", min: "0", placeholder: key === "goal" ? "목표" : "사망", "aria-label": key === "goal" ? "목표 점수" : "사망 감점", value: manual[id]?.[key] ?? "",
+            : h("span", {}, ["goal", "death"].map((key) => h("input", { type: "number", min: "0", placeholder: key === "goal" ? "목표" : "사망", "aria-label": key === "goal" ? "목표 점수" : "사망 감점", value: manual[id]?.[key] ?? person(id)[key] ?? "",
               onchange: (e) => { manual[id] = { ...manual[id], [key]: parseCount(e.target.value) }; } }))));
       }));
     };
@@ -146,10 +145,8 @@ export function operateView(app, root) {
           if (!id) return null;
           const tier = tierOf(id);
           return { pid: person(id).pid, name: person(id).name, tier: tier?.id || null, tierName: tier?.name || "미배정",
-            goal: tier ? num(tier.goal) : manual[id]?.goal ?? null, death: tier ? num(tier.death) : manual[id]?.death ?? null };
+            goal: num(tier ? tier.goal : manual[id]?.goal ?? person(id).goal), death: num(tier ? tier.death : manual[id]?.death ?? person(id).death) };
         });
-        if (players.some((p) => p && (!Number.isFinite(p.goal) || !Number.isFinite(p.death)))) { toast("미배정 인원의 목표·사망 점수를 입력해 주세요.", "error"); return false; }
-        if (teamBase(players, match.rules).base <= 0) { toast("팀 기준 점수가 0점이라 추가할 수 없습니다.", "error"); return false; }
         const title = name.value.trim() || autoTeamName(players);
         if (teams.some((t) => normalizeName(t.name) === normalizeName(title))) { toast("같은 팀 이름이 있습니다.", "error"); return false; }
         const pids = await ensureEntries(app, chosen.map(person));

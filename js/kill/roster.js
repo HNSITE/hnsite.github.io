@@ -37,6 +37,20 @@ export function rosterView(app, root) {
     return true;
   }
 
+  // 티어가 없는 사람의 개별 점수(목표·사망 감점). 비우면 지운다. 티어를 정하면 티어 점수가 우선한다.
+  async function savePoints(item, key, input) {
+    const value = parseCount(input.value);
+    const saved = () => app.roster[item.key]?.[key] ?? null;
+    if (Number.isNaN(value)) { toast("0 이상의 숫자를 입력해 주세요.", "error"); input.value = saved() ?? ""; return; }
+    let pid = item.key;
+    if (pid.startsWith("u:")) pid = channelPlayers(app).find((p) => p.uid === item.uid)?.pid || (await resolve([item.key]))?.[0];
+    if (!pid) { input.value = ""; return; }
+    if ((app.roster[pid]?.[key] ?? null) === value) return;
+    if (!await run(() => store.saveRoster({ [pid]: { [key]: value } }))) { input.value = app.roster[pid]?.[key] ?? ""; return; }
+    app.roster[pid] = { ...app.roster[pid], [key]: value };
+    store.log("개별 점수 변경", `${app.roster[pid].name} ${key === "goal" ? "목표" : "사망"} ${value ?? "없음"}`);
+  }
+
   // 붙여넣은 이름 가운데 채널 사용자(또는 이미 명단에 있는 사람)만 그 티어로 옮긴다.
   async function assignByName(names, tier, done) {
     const index = new Map();
@@ -138,10 +152,19 @@ export function rosterView(app, root) {
     const entries = [
       ...Object.entries(app.roster).filter(([, p]) => showInactive || p.active !== false)
         .map(([pid, p]) => ({ key: pid, name: p.name, prev: p.prev || [], tier: tierOf(p), off: p.active === false, member: !app.members || linked.has(pid) })),
-      ...players.filter((p) => !p.pid && !pending.has(p.uid)).map((p) => ({ key: p.key, name: p.name, prev: [], tier: null, off: false, member: true }))
+      ...players.filter((p) => !p.pid && !pending.has(p.uid)).map((p) => ({ key: p.key, uid: p.uid, name: p.name, prev: [], tier: null, off: false, member: true }))
     ].sort((a, b) => a.name.localeCompare(b.name, "ko"));
     const columns = [...tiers().map((t) => ({ ...t })), { id: null, name: "미배정" }];
     for (const key of [...selected]) if (!entries.some((item) => item.key === key)) selected.delete(key);
+
+    // 티어가 없는 사람 밑에 놓는 개별 점수 칸.
+    const scoreRow = (item) => {
+      const person = app.roster[item.key];
+      const box = (key, label, aria) => h("label", {}, h("span", {}, label),
+        h("input", { type: "number", min: "0", inputmode: "numeric", value: person?.[key] ?? "", "aria-label": `${item.name} ${aria}`, "data-keep": `pts-${item.key}-${key}`,
+          onchange: (e) => savePoints(item, key, e.target) }));
+      return h("div", { class: "k-score" }, box("goal", "목표", "목표 점수"), box("death", "사망 −", "사망 감점"));
+    };
 
     const strangers = entries.filter((item) => !item.member && !item.off).length;
     const addBulk = () => {
@@ -187,12 +210,15 @@ export function rosterView(app, root) {
             if (entries.some((item) => item.key === key)) move(selected.has(key) ? [...selected] : [key], column.id);
           } },
           h("header", {}, h("b", {}, column.name), h("span", { class: "k-chip" }, `${all.length}명`),
-            h("small", {}, column.id ? `목표 ${num(column.goal)} · 사망 −${num(column.death)}` : "회차에서 점수 입력")),
-          h("div", { class: "k-names" }, shown.map((item) => h("div", { class: `k-name ${selected.has(item.key) ? "on" : ""} ${item.off ? "off" : ""} ${item.member ? "" : "nolink"}`, draggable: "true",
-            ondragstart: (e) => e.dataTransfer.setData("text/plain", item.key) },
-            h("button", { type: "button", class: "pick", "aria-pressed": String(selected.has(item.key)), onclick: () => { if (selected.has(item.key)) selected.delete(item.key); else selected.add(item.key); screen.redraw(); } },
-              item.name, item.member ? null : h("small", {}, " 계정 없음")),
-            h("button", { type: "button", class: "edit", "aria-label": `${item.name} 정보 수정`, onclick: async () => { const ids = await resolve([item.key]); if (ids) edit(ids[0]); } }, "✎")))));
+            h("small", {}, column.id ? `목표 ${num(column.goal)} · 사망 −${num(column.death)}` : "개별 점수")),
+          h("div", { class: "k-names" }, shown.map((item) => {
+            const name = h("div", { class: `k-name ${selected.has(item.key) ? "on" : ""} ${item.off ? "off" : ""} ${item.member ? "" : "nolink"}`, draggable: "true",
+              ondragstart: (e) => e.dataTransfer.setData("text/plain", item.key) },
+              h("button", { type: "button", class: "pick", "aria-pressed": String(selected.has(item.key)), onclick: () => { if (selected.has(item.key)) selected.delete(item.key); else selected.add(item.key); screen.redraw(); } },
+                item.name, item.member ? null : h("small", {}, " 계정 없음")),
+              h("button", { type: "button", class: "edit", "aria-label": `${item.name} 정보 수정`, onclick: async () => { const ids = await resolve([item.key]); if (ids) edit(ids[0]); } }, "✎"));
+            return column.id ? name : h("div", { class: "k-name-box" }, name, scoreRow(item));
+          })));
       }))
     ];
     return h("div", { class: "k-live k-roster-view" }, h("div", { class: "k-live-main" }, main), side);

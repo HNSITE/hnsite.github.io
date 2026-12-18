@@ -5,7 +5,7 @@ import * as store from "./store.js";
 import { GROUP_SHORT, MODE_LABEL, TEAM_SIZE, autoTeamName, newId, normalizeName, num, parseCount, teamBase } from "./calc.js";
 import { autoAssign, fillRemaining, orderBySkill, seededRandom, spreadOf } from "./assign.js";
 import { ruleList, rulesForm } from "./forms.js";
-import { canPlay, channelPlayers, ensureEntries, linkModal, linkNotice, linkable } from "./players.js";
+import { canPlay, channelPlayers, ensureEntries, linkModal, linkNotice, linkable, ownPoints } from "./players.js";
 import { askText, button, dateText, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
 import { PAID_ONLY, fullText, isFull, overText } from "../plan.js";
 
@@ -58,8 +58,8 @@ export function setupView(app, root, { matchId }) {
       result[pid] = {
         name: person?.name || "(삭제된 참가자)", tierId: tier?.id || null, tierName: tier?.name || "미배정",
         tierOrder: index < 0 ? 999 : index,
-        goal: tier ? num(tier.goal) : d.manual[pid]?.goal ?? null,
-        death: tier ? num(tier.death) : d.manual[pid]?.death ?? null,
+        goal: tier ? num(tier.goal) : d.manual[pid]?.goal ?? ownPoints(person, "goal"),
+        death: tier ? num(tier.death) : d.manual[pid]?.death ?? ownPoints(person, "death"),
         missing: !person,
         blocked: !canPlay(app, pid)
       };
@@ -261,7 +261,6 @@ export function setupView(app, root, { matchId }) {
     const people = info();
     const candidates = playable();
     if (candidates.length < 2) return toast("참가자를 2명 이상 골라 주세요.", "error");
-    if (balance && candidates.some((pid) => people[pid].goal === null)) return toast("미배정 인원의 점수를 먼저 정해 주세요.", "error");
     const result = autoAssign({ mode: d.rules.mode, candidates, order: skillOrder(people), groups: d.groups, teams: d.teams, info: people, balance, relax });
     if (result.errors.length) {
       if (!relax && d.teams.some((t) => t.pins.some(Boolean))) {
@@ -401,7 +400,6 @@ export function setupView(app, root, { matchId }) {
   function fillLeft() {
     const people = info();
     const candidates = playable();
-    if (candidates.some((pid) => people[pid].goal === null)) return toast("미배정 인원의 점수를 먼저 정해 주세요.", "error");
     const result = fillRemaining({ mode: d.rules.mode, candidates, order: skillOrder(people), groups: d.groups, teams: d.teams, info: people });
     if (result.errors.length) return toast(result.errors[0], "error");
     if (result.teams.length > app.plan.limits.teams) return toast(overText("팀", "teams", result.teams.length, app.plan, "팀"), "error");
@@ -435,11 +433,8 @@ export function setupView(app, root, { matchId }) {
     const names = used.map((t) => normalizeName(t.name));
     if (new Set(names).size !== names.length) errors.push("팀 이름이 겹칩니다.");
     for (const team of used) {
-      const players = snapshotPlayers(team, people);
       const strangers = team.slots.filter((pid) => pid && people[pid].blocked).map((pid) => people[pid].name);
       if (strangers.length) errors.push(`${team.name}: ${strangers.join(", ")}님은 채널 사용자 계정이 연결되지 않았습니다.`);
-      if (team.slots.some((pid) => pid && (people[pid].goal === null || people[pid].death === null))) errors.push(`${team.name}: 미배정 인원의 목표·사망 점수가 없습니다.`);
-      else if (teamBase(players, d.rules).base <= 0) errors.push(`${team.name}: 팀 기준 점수가 0점입니다. 티어 점수나 최소 점수를 정해 주세요.`);
       const count = team.slots.filter(Boolean).length;
       if (count < size()) warnings.push(`${team.name}: ${count}/${size()}명`);
     }
@@ -473,7 +468,7 @@ export function setupView(app, root, { matchId }) {
       h("header", {}, h("i", {}, i + 1), h("b", { title: name }, name)),
       h("ul", {}, team.slots.filter(Boolean).map((pid) => h("li", {},
         h("i", { class: tierClass(people[pid]) }, tierMark(people[pid])), h("span", {}, people[pid].name)))),
-      h("dl", {}, [["합계", base.goalSum], ["기준", base.base], ["보정", base.extra ? `+${base.extra}` : "0"], ["목표", base.target]]
+      h("dl", {}, [["합계", base.goalSum], ["기준", base.base], ["보정", base.extra ? `+${base.extra}` : "0"], ["목표", base.base > 0 ? base.target : "없음"]]
         .map(([label, value]) => h("div", {}, h("dt", {}, label), h("dd", {}, value)))));
   }));
 
@@ -597,12 +592,12 @@ export function setupView(app, root, { matchId }) {
       query && shown.length && !shown.some(matches) ? h("p", { class: "k-empty" }, "채널 사용자 중에 없는 이름입니다.") : null);
   }
 
-  // 미배정인 참가자는 여기서 티어를 정하거나 이번 회차 점수를 넣는다.
+  // 미배정인 참가자는 여기서 티어를 정하거나 이번 회차 점수를 넣는다. 명단에서 정해 둔 개별 점수가 처음 값이다.
   function pointsPanel(people) {
     const untiered = d.candidates.filter((pid) => people[pid] && !people[pid].tierId && !people[pid].missing);
     if (!untiered.length) return null;
     const point = (pid, key, label) => h("input", {
-      type: "number", min: "0", inputmode: "numeric", placeholder: label, value: d.manual[pid]?.[key] ?? "", "data-keep": `${pid}-${key}`, "aria-label": `${people[pid].name} ${label}`,
+      type: "number", min: "0", inputmode: "numeric", placeholder: label, value: people[pid][key] ?? "", "data-keep": `${pid}-${key}`, "aria-label": `${people[pid].name} ${label}`,
       onchange: (e) => {
         const value = parseCount(e.target.value);
         d.manual[pid] = { ...d.manual[pid], [key]: Number.isNaN(value) ? null : value };
@@ -639,7 +634,7 @@ export function setupView(app, root, { matchId }) {
     const cards = d.teams.map((team, t) => {
       const base = teamBase(snapshotPlayers(team, people), d.rules);
       const members = team.slots.filter(Boolean);
-      const bad = members.some((pid) => people[pid].blocked || people[pid].goal === null || people[pid].death === null) || (members.length && base.base <= 0);
+      const bad = members.some((pid) => people[pid].blocked);
       const level = members.length === size() && base.goalSum !== usual ? (base.goalSum > usual ? "high" : "low") : "";
       const tied = d.groups.find((g) => g.members.some((pid) => members.includes(pid)));
       return h("section", { class: `k-team-card ${bad ? "bad" : level}` },
@@ -679,7 +674,7 @@ export function setupView(app, root, { matchId }) {
     let bar;
     if (who) {
       bar = [
-        h("span", {}, h("b", {}, who.name), ` · ${who.tierName} ${who.goal ?? "?"}점 · 사망 −${who.death ?? "?"} · ${spot ? d.teams[spot.t].name : "아직 팀 없음"}`),
+        h("span", {}, h("b", {}, who.name), ` · ${who.tierName} ${who.goal ?? 0}점 · 사망 −${who.death ?? 0} · ${spot ? d.teams[spot.t].name : "아직 팀 없음"}`),
         h("small", {}, spot ? "옮길 자리를 누르세요" : "넣을 자리를 누르세요"),
         spot ? button(d.teams[spot.t].pins[spot.s] ? "📌 고정 풀기" : "📌 자리 고정", () => { d.teams[spot.t].pins[spot.s] = !d.teams[spot.t].pins[spot.s]; change(); },
           "ghost small", { title: "다시 짤 때 이 자리를 그대로 둡니다", "aria-pressed": String(Boolean(d.teams[spot.t].pins[spot.s])) }) : null,

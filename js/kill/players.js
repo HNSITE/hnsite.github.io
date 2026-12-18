@@ -21,6 +21,9 @@ export function canPlay(app, pid) {
   return !app.members || accounts(app).some((m) => m.uid === uid);
 }
 
+// 티어가 없는 사람에게 명단에서 정해 둔 개별 점수(목표 goal · 사망 감점 death). 없으면 null.
+export const ownPoints = (person, key) => (Number.isFinite(person?.[key]) ? person[key] : null);
+
 // 채널 사용자 한 명당 한 줄. 명단에 아직 없으면 pid가 null이다.
 export function channelPlayers(app) {
   const byUid = new Map(Object.entries(app.roster).filter(([, p]) => p.uid).map(([pid, p]) => [p.uid, [pid, p]]));
@@ -29,7 +32,8 @@ export function channelPlayers(app) {
     return {
       key: pid || `u:${member.uid}`, pid, uid: member.uid, email: member.email || "",
       name: person?.name || memberName(member), account: memberName(member), prev: person?.prev || [],
-      tier: person?.tier || null, active: person ? person.active !== false : true
+      tier: person?.tier || null, active: person ? person.active !== false : true,
+      goal: ownPoints(person, "goal"), death: ownPoints(person, "death")
     };
   }).sort((a, b) => a.name.localeCompare(b.name, "ko"));
 }

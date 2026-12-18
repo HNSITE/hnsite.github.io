@@ -42,9 +42,9 @@ export function teamsView(app, root) {
           h("small", {}, p.tierName || "미배정")))),
         h("div", { class: "k-squad-result" },
           h("div", { class: "k-squad-score" },
-            h("b", {}, `${score.score}점`), h("span", {}, `/ ${score.target}점`),
-            h("em", {}, out ? "" : score.reached ? "🎯 달성" : `${score.remain}점 남음`)),
-          h("span", { class: "k-bar" }, h("i", { style: `width:${width}%` }))),
+            h("b", {}, `${score.score}점`), score.open ? null : h("span", {}, `/ ${score.target}점`),
+            score.open ? null : h("em", {}, out ? "" : score.reached ? "🎯 달성" : `${score.remain}점 남음`)),
+          score.open ? null : h("span", { class: "k-bar" }, h("i", { style: `width:${width}%` }))),
         openable ? button(mine ? "시트 열기" : "시트 보기", () => app.go(`sheet/${active.id}/${team.id}`), mine ? "" : "ghost") : null);
     };
 

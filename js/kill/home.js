@@ -42,9 +42,9 @@ export function homeView(app, root) {
             h("span", {}, rank === 1 ? "🏆 1위" : `${rank}위`, team.id === mine?.id ? h("em", {}, "내 팀") : null),
             h("b", {}, team.name),
             h("small", {}, team.players.filter(Boolean).map((p) => p.name).join(" · ")),
-            h("p", {}, h("strong", {}, score.score), ` / ${score.target}점`),
-            h("span", { class: "k-bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100))}%` })),
-            h("small", {}, score.reached ? "🎯 목표 달성" : `목표까지 ${score.remain}점`)))) : null,
+            h("p", {}, h("strong", {}, score.score), score.open ? "점" : ` / ${score.target}점`),
+            score.open ? null : h("span", { class: "k-bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100))}%` })),
+            score.open ? null : h("small", {}, score.reached ? "🎯 목표 달성" : `목표까지 ${score.remain}점`)))) : null,
           h("section", { class: "panel" },
             h("h3", {}, "실시간 순위"),
             teams ? rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? open : null }) : h("p", { class: "k-empty hn-wait-inline" }, "불러오는 중입니다…"))
@@ -57,8 +57,8 @@ export function homeView(app, root) {
               ? [
                 h("div", { class: "k-hero-team" },
                   h("small", {}, mine.name),
-                  h("b", {}, `${myRow.score.score} / ${myRow.score.target}점`),
-                  h("small", {}, mine.state === "surrendered" ? "서렌" : `${myRow.rank}위 · ${myRow.score.pct.toFixed(2)}%`)),
+                  h("b", {}, myRow.score.open ? `${myRow.score.score}점` : `${myRow.score.score} / ${myRow.score.target}점`),
+                  h("small", {}, mine.state === "surrendered" ? "서렌" : myRow.score.open ? `${myRow.rank}위` : `${myRow.rank}위 · ${myRow.score.pct.toFixed(2)}%`)),
                 button("내 팀 시트 열기 ›", () => open(mine.id), "primary big wide")
               ]
               : app.isManager && teams?.length

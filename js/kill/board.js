@@ -97,10 +97,11 @@ function draw() {
     }));
   } else {
     const ranked = rankTeams(teams, match.rules).slice(0, limit || undefined);
-    const targets = [...new Set(ranked.map((item) => item.score.target))].sort((a, b) => a - b);
+    // 목표가 없는 팀(기준 점수 0)은 목표 표시 없이 점수만 보여 준다.
+    const targets = [...new Set(ranked.filter((item) => !item.score.open).map((item) => item.score.target))].sort((a, b) => a - b);
     const rounds = Math.max(0, ...ranked.map((item) => item.score.rounds));
     const goal = targets.length > 1 ? `${targets[0]}~${targets[targets.length - 1]}점` : `${targets[0] ?? 0}점`;
-    note = ended ? "최종 결과" : `목표 ${goal} · ${rounds}라운드 진행 중`;
+    note = ended ? "최종 결과" : `${targets.length ? `목표 ${goal} · ` : ""}${rounds}라운드 진행 중`;
     table = list(ranked.map(({ team, score, rank }) => {
       ranks.set(team.id, rank);
       const width = Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100));
@@ -109,9 +110,9 @@ function draw() {
         name: team.name,
         mark: done ? h("em", {}, "🎯 달성") : null,
         sub: team.players.filter(Boolean).map((p) => p.name).join(" · "),
-        bar: h("div", { class: "bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
+        bar: score.open ? null : h("div", { class: "bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
         note: score.chickens ? `🍗 ${score.chickens}` : "",
-        value: [score.score, targets.length > 1 ? h("small", {}, `/${score.target}`) : null],
+        value: [score.score, targets.length > 1 && !score.open ? h("small", {}, `/${score.target}`) : null],
         lead: score.score > 0
       },`${team.state === "surrendered" ? "out" : ""} ${done ? "done" : ""}`);
     }));

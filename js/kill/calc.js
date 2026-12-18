@@ -183,6 +183,8 @@ export function teamScore(team, rules) {
 
   return {
     goalSum, base, extra, target, score, bonus, penalty, death, botPenalty, chickenPoints,
+    // 기준 점수가 0이면 목표가 없는 팀이다. 목표·달성률 없이 점수만 쌓으며 끝없이 진행한다.
+    open: !(base > 0),
     pct: base > 0 ? (score / base) * 100 : 0,
     remain: Math.max(0, target - score),
     reached: base > 0 && score >= target,
@@ -198,9 +200,13 @@ export function formatPct(value) {
   return `${(Math.round(value * 100) / 100).toFixed(2)}%`;
 }
 
-// 달성률(반올림 전 실제 값) → 치킨 → 봇 제외 킬
+// 달성률(반올림 전 실제 값) → 치킨 → 봇 제외 킬. 목표가 없는 팀은 달성률이 없어서 점수로 견주고, 목표가 있는 팀 뒤에 둔다.
 export function compareScores(a, b) {
-  return (b.score * a.base - a.score * b.base) || (b.chickens - a.chickens) || (b.pureKills - a.pureKills);
+  const aOpen = !(a.base > 0);
+  const bOpen = !(b.base > 0);
+  if (aOpen !== bOpen) return aOpen ? 1 : -1;
+  const main = aOpen ? b.score - a.score : b.score * a.base - a.score * b.base;
+  return main || (b.chickens - a.chickens) || (b.pureKills - a.pureKills);
 }
 
 export function rankTeams(teams, rules) {
