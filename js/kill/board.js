@@ -94,7 +94,7 @@ function draw() {
     table = list(playerRows(match.rules).map((p) => {
       ranks.set(p.key, p.rank);
       const lead = p.value === "PERFECT" || Number(p.value) > 0;
-      return row(p.key, p.rank, { name: p.name, sub: p.team, note: `${p.rounds}경기`, value: [p.value, unit && p.value !== "PERFECT" ? h("small", {}, unit) : null], lead });
+      return row(p.key, p.rank, { name: p.name, sub: p.team, value: [p.value, unit && p.value !== "PERFECT" ? h("small", {}, unit) : null], lead });
     }));
   } else {
     const ranked = rankTeams(teams, match.rules).slice(0, limit || undefined);
