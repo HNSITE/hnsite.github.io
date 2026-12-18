@@ -100,9 +100,9 @@ function draw() {
     const ranked = rankTeams(teams, match.rules).slice(0, limit || undefined);
     // 목표가 없는 팀(기준 점수 0)은 목표 표시 없이 점수만 보여 준다.
     const targets = [...new Set(ranked.filter((item) => !item.score.open).map((item) => item.score.target))].sort((a, b) => a - b);
-    const rounds = Math.max(0, ...ranked.map((item) => item.score.rounds));
     const goal = targets.length > 1 ? `${targets[0]}~${targets[targets.length - 1]}점` : `${targets[0] ?? 0}점`;
-    note = ended ? "최종 결과" : `${targets.length ? `목표 ${goal} · ` : ""}${rounds}라운드 진행 중`;
+    // 진행 중인 라운드 수는 보여 주지 않는다. 목표가 있을 때만 목표를 적는다.
+    note = ended ? "최종 결과" : targets.length ? `목표 ${goal}` : "";
     table = list(ranked.map(({ team, score, rank }) => {
       ranks.set(team.id, rank);
       const width = Math.max(0, Math.min(100, (score.score / (score.target || 1)) * 100));
@@ -121,7 +121,7 @@ function draw() {
   }
   lastRanks = new Map([...lastRanks, ...ranks]);
   const title = `${match.title} ${ended ? "순위" : showPlayers ? "개인 순위" : "실시간 순위"}`;
-  host.replaceChildren(h("header", {}, h("span", { class: `state ${ended ? "end" : ""}` }, ended ? "최종" : "LIVE"), h("h1", {}, title), h("span", { class: "note" }, note)), table);
+  host.replaceChildren(h("header", {}, h("span", { class: `state ${ended ? "end" : ""}` }, ended ? "최종" : "LIVE"), h("h1", {}, title), note ? h("span", { class: "note" }, note) : null), table);
 }
 function watchMatch(id) {
   if (id === matchId) return;
