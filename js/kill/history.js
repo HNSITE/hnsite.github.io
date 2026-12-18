@@ -8,6 +8,15 @@ import { ruleList, rulesSummary } from "./forms.js";
 import { askText, button, dateText, download, h, liveView, modal, rankTable, run, showConfirm } from "./ui.js";
 import { rowDeleteButton } from "./round-actions.js";
 
+// 무료 채널은 끝난 회차 중 최근 몇 개만 보인다. 나머지는 지우지 않고 가리기만 한다.
+function visibleMatches(app) {
+  const max = app.plan.limits.historyMatches;
+  if (!Number.isFinite(max)) return app.matches;
+  const keep = new Set(app.matches.filter((m) => m.status === "ended")
+    .sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0)).slice(0, max).map((m) => m.id));
+  return app.matches.filter((m) => m.status !== "ended" || keep.has(m.id));
+}
+
 const myTeamIn = (app, match) => {
   const pid = app.myPid();
   return pid && match.result?.teams.find((t) => t.players.some((p) => p.pid === pid));
@@ -48,6 +57,7 @@ export function matchView(app, root, { matchId }) {
     if (!match || match.status === "draft" || (match.status === "deleted" && !app.isManager)) {
       return h("p", { class: app.ready ? "k-empty" : "k-empty hn-wait" }, app.ready ? "볼 수 없는 회차입니다." : "불러오는 중입니다…");
     }
+    if (!visibleMatches(app).includes(match)) return h("p", { class: "k-empty" }, "🔒 유료 채널에서 볼 수 있는 회차입니다.");
     const teams = app.teams(matchId);
     if (!teams) return h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…");
     const ranked = rankTeams(teams, match.rules);
@@ -130,7 +140,7 @@ export function recordView(app, root) {
   function matchesList() {
     const query = normalizeName(search);
     const names = (m) => (m.result?.teams || []).flatMap((t) => [t.name, ...t.players.map((p) => p.name)]);
-    const wanted = app.matches
+    const wanted = visibleMatches(app)
       .filter((m) => mode === "all" || m.rules.mode === mode)
       .filter((m) => !query || [m.title, ...names(m)].some((x) => normalizeName(x).includes(query)));
     const running = wanted.filter((m) => m.status === "active");
@@ -153,6 +163,7 @@ export function recordView(app, root) {
 
     // 지난 회차 전체를 한눈에: 몇 번 했는지, 누가 많이 이겼는지, 최근 우승은 누구인지.
     const ended = past.filter((m) => m.status === "ended");
+    const hidden = app.matches.filter((m) => m.status === "ended").length - visibleMatches(app).filter((m) => m.status === "ended").length;
     const champion = careerStats(ended).filter((row) => row.wins).sort((a, b) => b.wins - a.wins || b.kills - a.kills)[0];
     const latest = ended.find((m) => m.result?.teams.some((t) => t.rank === 1));
     const tile = (label, value, note) => h("div", {}, h("dt", {}, label), h("dd", {}, value, h("small", {}, note)));
@@ -167,7 +178,7 @@ export function recordView(app, root) {
         h("b", {}, m.title),
         h("small", {}, `${MODE_LABEL[m.rules.mode]} · ${dateText(m.startedAt)} 시작`),
         button("경기 현황 보기", () => app.go("home")))),
-      h("h3", {}, `지난 회차 ${past.length}개`),
+      h("h3", {}, `지난 회차 ${past.length}개`, hidden ? h("span", { class: "k-chip lock" }, `🔒 이전 ${hidden}회차는 유료`) : null),
       past.length ? h("div", { class: "k-records" }, past.map(pastCard)) : h("p", { class: "k-empty" }, query || mode !== "all" ? "조건에 맞는 회차가 없습니다." : "종료한 회차가 없습니다.")
     ];
   }
@@ -175,7 +186,7 @@ export function recordView(app, root) {
   function statsRows() {
     const days = PERIODS.find(([id]) => id === period)[2];
     const since = days ? Date.now() - days * 86400000 : 0;
-    const list = app.matches.filter((m) => (mode === "all" || m.rules.mode === mode) && (m.endedAt || 0) >= since);
+    const list = visibleMatches(app).filter((m) => (mode === "all" || m.rules.mode === mode) && (m.endedAt || 0) >= since);
     const query = normalizeName(search);
     return careerStats(list).map((row) => ({
       ...row,
@@ -190,7 +201,7 @@ export function recordView(app, root) {
   }
 
   function detail(row) {
-    const list = app.matches.filter((m) => m.status === "ended").sort((a, b) => b.endedAt - a.endedAt)
+    const list = visibleMatches(app).filter((m) => m.status === "ended").sort((a, b) => b.endedAt - a.endedAt)
       .map((m) => {
         const team = m.result.teams.find((t) => t.players.some((p) => p.pid === row.pid));
         return team && { m, team, p: team.players.find((p) => p.pid === row.pid) };
@@ -230,7 +241,10 @@ export function recordView(app, root) {
       const top = [...rows].sort((a, b) => score(b) - score(a))[0];
       return top && score(top) > 0 ? h("div", {}, h("dt", {}, label), h("dd", {}, h("button", { type: "button", class: "k-link", onclick: () => detail(top) }, top.name), h("small", {}, text(top)))) : null;
     };
+    const max = app.plan.limits.historyMatches;
+    const total = app.matches.filter((m) => m.status === "ended").length;
     return [
+      Number.isFinite(max) && total > max ? h("span", { class: "k-chip lock" }, `🔒 최근 ${max}회차 기준`) : null,
       h("dl", { class: "k-tiles four" },
         leader("최다 우승", (r) => r.wins, (r) => `${r.wins}번 · 우승률 ${r.winRate}%`),
         leader("최다 킬", (r) => r.kills, (r) => `${r.kills}킬`),

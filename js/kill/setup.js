@@ -7,6 +7,7 @@ import { autoAssign, fillRemaining, orderBySkill, seededRandom, spreadOf } from 
 import { ruleList, rulesForm } from "./forms.js";
 import { canPlay, channelPlayers, ensureEntries, linkModal, linkNotice, linkable } from "./players.js";
 import { askText, button, dateText, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
+import { PAID_ONLY, fullText, isFull, overText } from "../plan.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -103,7 +104,8 @@ export function setupView(app, root, { matchId }) {
 
   // 참가 인원이 다 들어갈 만큼 빈 팀을 만들어 둔다.
   function ensureTeams() {
-    const need = Math.max(2, Math.ceil(d.candidates.length / size()));
+    // 등급별 팀 수 한도까지만 만든다. 자리가 모자라면 남은 사람은 ‘팀에 없음’에 둔다.
+    const need = Math.min(Math.max(2, Math.ceil(d.candidates.length / size())), Math.max(2, app.plan.limits.teams));
     if (d.teams.length >= need) return;
     while (d.teams.length < need) d.teams.push(emptyTeam());
     renameAuto(info());
@@ -268,6 +270,7 @@ export function setupView(app, root, { matchId }) {
       }
       return toast(result.errors[0], "error");
     }
+    if (result.teams.length > app.plan.limits.teams) return toast(overText("팀", "teams", result.teams.length, app.plan, "팀"), "error");
     const teams = result.teams.map((item, i) => ({ ...(d.teams[i] || emptyTeam()), slots: item.slots, pins: item.pins }));
     const apply = () => { d.teams = teams; picked = null; target = null; renameAuto(info()); change(); };
     const body = [
@@ -401,6 +404,7 @@ export function setupView(app, root, { matchId }) {
     if (candidates.some((pid) => people[pid].goal === null)) return toast("미배정 인원의 점수를 먼저 정해 주세요.", "error");
     const result = fillRemaining({ mode: d.rules.mode, candidates, order: skillOrder(people), groups: d.groups, teams: d.teams, info: people });
     if (result.errors.length) return toast(result.errors[0], "error");
+    if (result.teams.length > app.plan.limits.teams) return toast(overText("팀", "teams", result.teams.length, app.plan, "팀"), "error");
     d.teams = result.teams.map((item, i) => ({ ...(d.teams[i] || emptyTeam()), slots: item.slots, pins: item.pins }));
     picked = null;
     target = null;
@@ -426,6 +430,7 @@ export function setupView(app, root, { matchId }) {
     const warnings = [];
     const used = d.teams.filter((team) => team.slots.some(Boolean));
     if (!used.length) errors.push("팀을 짜면 바로 시작할 수 있습니다.");
+    if (used.length > app.plan.limits.teams) errors.push(overText("팀", "teams", used.length, app.plan, "팀"));
     if (!d.title) errors.push("회차 이름을 입력해 주세요.");
     const names = used.map((t) => normalizeName(t.name));
     if (new Set(names).size !== names.length) errors.push("팀 이름이 겹칩니다.");
@@ -450,6 +455,11 @@ export function setupView(app, root, { matchId }) {
     if (app.state.activeMatchId) errors.push("진행 중인 다른 회차가 있습니다. 먼저 종료해 주세요.");
     return { errors, warnings, used };
   }
+
+  // 등급에 없는 기능은 잠금 표시를 달고, 눌러도 알림만 띄운다.
+  const lock = (allowed, label, onclick, kind, extra = {}) => (allowed
+    ? button(label, onclick, kind, extra)
+    : button(`🔒 ${label.replace(/^[^\p{L}\p{N}]+/u, "")}`, () => toast(PAID_ONLY), "ghost locked", { ...extra, disabled: false }));
 
   const tierClass = (person) => (person.tierId ? `k-t${person.tierOrder % 6}` : "k-tn");
   const tierMark = (person) => (person.tierId ? person.tierName.match(/^\d+/)?.[0] || person.tierName.slice(0, 1) : "?");
@@ -700,16 +710,20 @@ export function setupView(app, root, { matchId }) {
     return h("div", { class: `k-board ${who ? "k-has-drawer" : ""}` },
       h("div", { class: "k-board-head" },
         stat("팀에 없음", `${waiting.length}명`, waiting.length ? "warn" : chosen.length ? "good" : ""),
-        stat("팀", `${d.teams.length}팀`),
+        stat("팀", `${d.teams.length}/${app.plan.limits.teams}팀`, d.teams.length > app.plan.limits.teams ? "warn" : ""),
         stat("팀 점수", range, "", "가득 찬 팀의 티어 점수 합"),
         h("span", { class: "k-grow" }),
-        button("⚖ 티어 균형으로 팀 짜기", () => autoFill(true), "primary", { disabled: playable().length < 2 }),
+        // 잠긴 기능도 눌러 볼 수 있다. 누르면 유료 채널 기능이라고만 알려 준다.
+        lock(app.plan.limits.balance, "⚖ 티어 균형으로 팀 짜기", () => autoFill(true), "primary", { disabled: playable().length < 2 }),
         button("남은 사람만 채우기", fillLeft, "ghost", { disabled: !waiting.length })),
       h("div", { class: "k-board-tools" },
-        button("🎲 완전 랜덤", () => autoFill(false), "ghost small"),
-        button("💰 경매 교체", auction, "ghost small"),
-        button("경매 내역", auctionHistory, "ghost small"),
-        button("+ 팀", () => { d.teams.push(emptyTeam()); renameAuto(info()); change(); }, "ghost small"),
+        button("🎲 완전 랜덤", () => autoFill(false), app.plan.limits.balance ? "ghost small" : "primary small"),
+        lock(app.plan.limits.auction, "💰 경매 교체", auction, "ghost small"),
+        lock(app.plan.limits.auction, "경매 내역", auctionHistory, "ghost small"),
+        button("+ 팀", () => {
+          if (isFull(d.teams.length, app.plan.limits.teams)) return toast(fullText("팀", "teams", d.teams.length, app.plan, "팀"), "error");
+          d.teams.push(emptyTeam()); renameAuto(info()); change();
+        }, "ghost small"),
         button("팀 비우기", () => { d.teams.forEach((team) => team.slots.forEach((_, s) => { if (!team.pins[s]) team.slots[s] = null; })); picked = null; target = null; commit(); }, "ghost small")),
       waiting.length ? h("div", { class: "k-tray" },
         h("b", {}, `팀에 없는 참가자 ${waiting.length}명`),

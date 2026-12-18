@@ -3,15 +3,21 @@
 
 import * as store from "./store.js";
 import { button, h, run, showConfirm, toast } from "./ui.js";
+import { PAID_ONLY } from "../plan.js";
 
 const VIEWS = [["team", "팀 순위"], ["kills", "개인 킬"], ["damage", "개인 딜"], ["rotate", "자동 전환"]];
 const LAYOUTS = [["wide", "가로"], ["narrow", "세로"]];
 
-const choice = (label, options, current, key) => h("div", { class: "k-board-choice" },
+// allowed: 쓸 수 있는 값. 나머지는 잠금 표시만 하고, 눌러도 바뀌지 않는다.
+const choice = (label, options, current, key, allowed = null) => h("div", { class: "k-board-choice" },
   h("span", {}, label),
-  h("div", { class: "k-seg", role: "group", "aria-label": label }, options.map(([id, text]) =>
-    button(text, () => { if (id !== current) run(() => store.setPublicBoard({ [key]: id }), `방송 화면: ${text}`); },
-      current === id ? "on" : "", { "aria-pressed": String(current === id) }))));
+  h("div", { class: "k-seg", role: "group", "aria-label": label }, options.map(([id, text]) => {
+    const locked = Boolean(allowed) && !allowed.includes(id);
+    return button(locked ? `🔒 ${text}` : text, () => {
+      if (locked) return toast(PAID_ONLY);
+      if (id !== current) run(() => store.setPublicBoard({ [key]: id }), `방송 화면: ${text}`);
+    }, `${current === id ? "on" : ""}${locked ? " locked" : ""}`, { "aria-pressed": String(current === id) });
+  })));
 
 export async function copyAddress(url) {
   try {
@@ -37,7 +43,7 @@ export function boardPanel(app) {
   return h("section", { class: "panel k-board-panel" },
     h("div", { class: "k-title-row" }, h("h3", {}, "방송 화면"), switcher),
     on ? [
-      choice("보여줄 것", VIEWS, app.publicDoc.view || "team", "view"),
+      choice("보여줄 것", VIEWS, app.publicDoc.view || "team", "view", app.plan.limits.boardViews),
       choice("화면 모양", LAYOUTS, app.publicDoc.layout || "wide", "layout"),
       h("div", { class: "k-board-actions" },
         button("OBS 주소 복사", () => copyAddress(app.boardUrl()), "small"),

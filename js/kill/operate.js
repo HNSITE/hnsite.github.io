@@ -8,14 +8,18 @@ import { boardPanel } from "./broadcast.js";
 import { ruleList, rulesForm } from "./forms.js";
 import { createNewMatch } from "./home.js";
 import { channelPlayers, ensureEntries, pendingUids } from "./players.js";
+import { fullText, isFull } from "../plan.js";
 import { askText, button, dateText, field, h, liveView, modal, rankTable, run, showConfirm, toast } from "./ui.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-export async function showLogs() {
+export async function showLogs(app) {
   const logs = await run(() => store.listLogs());
   if (!logs) return;
-  const list = logs === true ? [] : logs.slice(0, 200);
+  // 무료 채널은 최근 며칠 치만 보인다. 기록 자체는 지우지 않는다.
+  const days = app.plan.limits.logDays;
+  const since = Number.isFinite(days) ? Date.now() - days * 86400000 : 0;
+  const list = logs === true ? [] : logs.filter((item) => (item.at || 0) >= since).slice(0, 200);
   const rows = h("tbody", {});
   // 많이 쌓여도 찾을 수 있게 사람·작업·내용으로 걸러 본다.
   const draw = (query = "") => {
@@ -26,7 +30,7 @@ export async function showLogs() {
   draw();
   modal({
     title: "활동 기록", size: "xwide",
-    sub: list.length ? `최근 ${list.length}건` : null,
+    sub: Number.isFinite(days) ? `최근 ${days}일 · ${list.length}건` : list.length ? `최근 ${list.length}건` : null,
     body: list.length
       ? [h("input", { type: "search", placeholder: "이름·작업·내용 검색", "aria-label": "활동 기록 검색", oninput: (e) => draw(e.target.value) }),
         h("div", { class: "k-scroll" }, h("table", { class: "k-table k-logs" },
@@ -97,6 +101,7 @@ export function operateView(app, root) {
     const match = current();
     const size = TEAM_SIZE[match.rules.mode];
     const teams = app.teams(match.id);
+    if (isFull(teams.length, app.plan.limits.teams)) return toast(fullText("팀", "teams", teams.length, app.plan, "팀"), "error");
     const taken = new Set(teams.flatMap((t) => t.players.filter(Boolean).map((p) => p.pid)));
     const tiers = app.settings.tiers;
     // 참가할 수 있는 사람은 채널의 승인된 사용자뿐이다. 명단에 아직 없는 사람은 추가할 때 올린다.
@@ -239,7 +244,7 @@ export function operateView(app, root) {
           action("규칙 변경", changeRules),
           action("맵 목록", editMaps),
           action("+ 중간 참여 팀", addTeam),
-          action("활동 기록", showLogs)),
+          action("활동 기록", () => showLogs(app))),
         h("section", { class: "panel k-finish" },
           h("h3", {}, "마감"),
           button("■ 회차 종료", finish, "danger big wide"),

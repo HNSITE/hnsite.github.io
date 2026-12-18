@@ -3,10 +3,14 @@
 import * as store from "./store.js";
 import { MODE_LABEL, STATUS_LABEL, rankTeams } from "./calc.js";
 import { ruleList } from "./forms.js";
-import { askText, button, dateText, h, liveView, rankTable, run } from "./ui.js";
+import { askText, button, dateText, h, liveView, rankTable, run, toast } from "./ui.js";
 import { rowDeleteButton } from "./round-actions.js";
+import { countText, fullText, isFull } from "../plan.js";
 
 export async function createNewMatch(app) {
+  // 준비 중인 회차는 등급에 따라 개수가 정해져 있다. 이미 시작한 회차는 건드리지 않는다.
+  const drafts = app.matches.filter((m) => m.status === "draft").length;
+  if (isFull(drafts, app.plan.limits.drafts)) return toast(fullText("준비 중인 회차", "drafts", drafts, app.plan), "error");
   const count = app.matches.length + 1;
   const title = await askText("새 회차", "회차 이름을 정해 주세요.", { value: `${count}회차`, confirm: "만들기" });
   if (title === null) return;
@@ -76,7 +80,7 @@ export function homeView(app, root) {
     const lower = [];
     if (app.isManager && drafts.length) {
       lower.push(h("section", { class: "panel" },
-        h("h3", {}, "준비 중인 회차"),
+        h("h3", {}, `준비 중인 회차 ${countText(drafts.length, app.plan.limits.drafts)}`),
         drafts.map((m) => h("div", { class: "k-item-row" },
           h("button", { type: "button", class: "k-item", onclick: () => app.go(`setup/${m.id}`) },
             h("b", {}, m.title), h("span", {}, `${MODE_LABEL[m.rules.mode]} · 참가 ${m.candidates?.length || 0}명 · ${m.teams?.length || 0}팀`), h("em", {}, "이어서 준비 ›")),

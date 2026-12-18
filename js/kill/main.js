@@ -7,6 +7,7 @@ import { initChannelMemberApproval } from "../channel-members.js";
 import { initDeveloperChannelTools } from "../developer-channel-tools.js";
 import { initChannelOwnerTools } from "../channel-owner-tools.js";
 import { setTopbarContext } from "../topbar-menu.js";
+import { planInfo, planText } from "../plan.js";
 import {
   displayRole, isChannelManager, isDeveloper, loadCurrentChannelContext, loadPlatformProfile, resolvedFeatureAccess,
   watchCurrentChannelAccess
@@ -36,9 +37,12 @@ let view = null;
 let viewKey = "";
 let queued = false;
 let navPage = null;
+let channelDoc = null;
 
 const app = {
   channelId: "", uid: "", userName: "", isManager: false, canWrite: false,
+  // 무료·유료 등급과 한도. 채널 문서가 바뀌면 바로 따라 바뀐다.
+  get plan() { return planInfo(channelDoc); },
   settingsRaw: null, settings: store.withDefaults(null), roster: {}, state: { activeMatchId: null }, publicDoc: { enabled: false }, matches: [],
   get ready() { return ["settings", "roster", "state", "matches"].every((key) => loaded.has(key)); },
   match: (mid) => app.matches.find((m) => m.id === mid) || null,
@@ -108,7 +112,8 @@ function drawNav() {
     item("record", "기록·전적", ["record", "match"]),
     ...(app.isManager ? [
       h("small", { class: "k-side-label" }, "관리"),
-      item("operate", "경기 운영", ["operate", "setup"]), item("roster", "명단·티어", ["roster"]), item("settings", "설정", ["settings"])
+      item("operate", "경기 운영", ["operate", "setup"]), item("roster", "명단·티어", ["roster"]), item("settings", "설정", ["settings"]),
+      h("a", { class: `k-side-label k-plan ${app.plan.status}`, href: "./pricing.html" }, `이용 등급 · ${planText(app.plan)}`)
     ] : [])
   ].filter(Boolean));
   // 좁은 화면에서는 메뉴가 옆으로 밀리므로, 화면을 옮길 때만 현재 항목이 보이게 맞춘다.
@@ -220,6 +225,11 @@ onAuthStateChanged(auth, async (user) => {
     store.configure(context.channelId, {
       uid: user.uid,
       get name() { return profile.name || user.displayName || "사용자"; }
+    });
+    channelDoc = context.channel;
+    window.addEventListener("hnsite:channel-updated", (event) => {
+      channelDoc = event.detail?.channel || context.channel;
+      changed();
     });
     window.addEventListener("hnsite:membership-updated", () => {
       app.isManager = isChannelManager(context);

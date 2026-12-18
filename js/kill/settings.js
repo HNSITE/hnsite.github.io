@@ -57,7 +57,7 @@ export function settingsView(app, root) {
         save),
       rulesForm(rules, () => { dirty = true; save.disabled = false; }),
       h("div", { class: "k-settings-grid" }, mapsPanel(), boardPanel(app)),
-      h("div", { class: "k-foot" }, button("활동 기록 보기", showLogs, "ghost")));
+      h("div", { class: "k-foot" }, button("활동 기록 보기", () => showLogs(app), "ghost")));
   }
 
   const screen = liveView(root, render);
