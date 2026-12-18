@@ -13,8 +13,6 @@ export const STATUS_LABEL = { free: "무료", beta: "베타", trial: "체험", a
 export const STATUS_LIST = ["free", "beta", "trial", "active", "expired"];
 export const PAID_ONLY = "유료 채널 기능입니다.";
 
-export const BOARD_VIEWS = ["team", "kills", "damage", "rotate"];
-
 export const LIMITS = {
   free: {
     teams: 6,
@@ -24,7 +22,6 @@ export const LIMITS = {
     admins: 2,
     historyMatches: 5,
     logDays: 7,
-    boardViews: ["team"],
     balance: false,
     auction: false,
     bingoText: false,
@@ -38,7 +35,6 @@ export const LIMITS = {
     admins: 10,
     historyMatches: Infinity,
     logDays: Infinity,
-    boardViews: BOARD_VIEWS,
     balance: true,
     auction: true,
     bingoText: true,
@@ -63,7 +59,6 @@ export const COMPARE = [
   ["준비 중인 회차", (l) => `${l.drafts}개`],
   ["티어 균형 팀 짜기", (l) => yes(l.balance)],
   ["경매 교체·내역", (l) => yes(l.auction)],
-  ["방송 화면 종류", (l) => `${l.boardViews.length}종`],
   ["기록·전적", (l) => (Number.isFinite(l.historyMatches) ? `최근 ${l.historyMatches}회차` : "전체")],
   ["활동 기록", (l) => (Number.isFinite(l.logDays) ? `최근 ${l.logDays}일` : "전체")],
   ["빙고"],
@@ -79,9 +74,9 @@ export const COMPARE = [
 export function cardLines(kind) {
   const l = LIMITS[kind];
   if (kind === "free") {
-    return [`팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명`, `기록·전적 최근 ${l.historyMatches}회차`, `활동 기록 최근 ${l.logDays}일`, "방송 화면 팀 순위"];
+    return [`팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명`, `기록·전적 최근 ${l.historyMatches}회차`, `활동 기록 최근 ${l.logDays}일`, "방송 화면"];
   }
-  return ["무료의 모든 기능 +", `팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명 · 관리자 ${l.admins}명`, "티어 균형 팀 짜기", "경매 교체·내역", `방송 화면 ${l.boardViews.length}종`, "자유 텍스트 빙고 · 빙고 사진", "기록·전적 · 활동 기록 전체"];
+  return ["무료의 모든 기능 +", `팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명 · 관리자 ${l.admins}명`, "티어 균형 팀 짜기", "경매 교체·내역", "자유 텍스트 빙고 · 빙고 사진", "기록·전적 · 활동 기록 전체"];
 }
 
 const DAY = 86400000;
