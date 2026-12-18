@@ -1,5 +1,5 @@
 const CACHE_NAME =
-  "hnsite-cache-v14";
+  "hnsite-cache-v15";
 
 
 const APP_SHELL = [
@@ -30,7 +30,13 @@ self.addEventListener(
         .then(
           (cache) =>
             cache.addAll(
-              APP_SHELL
+              APP_SHELL.map(
+                (path) =>
+                  new Request(
+                    path,
+                    { cache: "reload" }
+                  )
+              )
             )
         )
         .catch(
@@ -103,9 +109,15 @@ self.addEventListener(
     }
 
 
+    /*
+     * GitHub Pages는 파일을 브라우저에 10분간 보관하라고 알려 준다.
+     * 그대로 두면 새로 올린 파일이 10분 동안 안 보일 수 있어서,
+     * 열 때마다 서버에 새 것인지 먼저 물어본다. (바뀐 게 없으면 304로 짧게 끝난다.)
+     */
     event.respondWith(
       fetch(
-        event.request
+        event.request,
+        { cache: "no-cache" }
       )
         .then(
           (response) => {
