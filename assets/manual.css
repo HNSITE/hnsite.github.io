@@ -1,0 +1,64 @@
+/* 사용설명서 화면. 색은 모두 사이트 공통 색 변수(--d-*)를 써서 어두운 화면에서도 같이 바뀐다. */
+
+/* 왼쪽 메뉴의 사용설명서 항목: 지금 보고 있는 화면 표시 */
+.topbar-update-slot .manual-link[aria-current="page"]{background:var(--d-soft);color:var(--d-deep)}
+
+body.app-page .manual-wrap{max-width:1180px}
+
+.manual-switch{display:inline-flex;border-radius:12px;overflow:hidden;border:1px solid var(--d-line-strong)}
+.manual-switch button{appearance:none;margin:0;min-height:40px;padding:0 18px;border:0;border-radius:0;background:var(--d-card);color:var(--d-muted);font:inherit;font-size:14px;font-weight:700;box-shadow:none;transform:none;cursor:pointer}
+.manual-switch button+button{border-left:1px solid var(--d-line-strong)}
+.manual-switch button:hover{background:var(--d-soft);color:var(--d-deep)}
+.manual-switch button[aria-pressed="true"]{background:var(--d-primary);color:#fff}
+
+.manual-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+
+/* 차례: 좁은 화면에서는 위에 가로로 늘어놓는다 */
+.manual-toc{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.manual-toc a{flex:none;display:block;padding:8px 14px;border:1px solid var(--d-line);border-radius:999px;background:var(--d-card);color:var(--d-muted);font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap}
+.manual-toc a.toc-h3{display:none}
+.manual-toc a.on{border-color:var(--d-primary);background:var(--d-soft);color:var(--d-deep)}
+
+.manual-doc{min-width:0;padding:22px 18px 30px;border:1px solid var(--d-line);border-radius:18px;background:var(--d-card);color:var(--d-text);font-size:16px;line-height:1.8;word-break:keep-all;overflow-wrap:anywhere}
+.manual-doc>*:first-child{margin-top:0}
+
+.manual-doc h2{margin:44px 0 14px;padding-top:30px;border-top:1px solid var(--d-line);color:var(--d-text);font-size:24px;font-weight:800;line-height:1.35;scroll-margin-top:84px}
+.manual-doc h2:first-child{margin-top:0;padding-top:0;border-top:0}
+.manual-doc h3{margin:34px 0 10px;color:var(--d-deep);font-size:19px;font-weight:800;line-height:1.4;scroll-margin-top:84px}
+.manual-doc h4.m-sub{margin:28px 0 8px;padding-left:10px;border-left:3px solid var(--d-primary);color:var(--d-text);font-size:16px;font-weight:800;line-height:1.5}
+.manual-doc p{margin:10px 0}
+.manual-doc strong{color:var(--d-deep);font-weight:800}
+
+.manual-doc ol.m-steps{margin:12px 0;padding:0;list-style:none;counter-reset:step}
+.manual-doc ol.m-steps>li{position:relative;margin:0;padding:6px 0 6px 40px;counter-increment:step}
+.manual-doc ol.m-steps>li::before{content:counter(step);position:absolute;left:0;top:9px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--d-primary);color:#fff;font-size:13px;font-weight:800;line-height:1}
+.manual-doc ul.m-list{margin:12px 0;padding:0 0 0 22px}
+.manual-doc ul.m-list>li{margin:4px 0;padding-left:2px}
+.manual-doc ul.m-list>li::marker{color:var(--d-primary)}
+
+.manual-doc .m-table{margin:14px 0;overflow-x:auto;border:1px solid var(--d-line);border-radius:12px}
+.manual-doc table{width:100%;min-width:0;border-collapse:collapse;font-size:15px;line-height:1.65}
+.manual-doc th{position:static;padding:10px 14px;border-bottom:0;background:var(--d-soft);color:var(--d-deep);font-size:14px;font-weight:800;text-align:left;white-space:nowrap}
+.manual-doc td{padding:10px 14px;border-bottom:0;border-top:1px solid var(--d-line);font-size:15px;vertical-align:top}
+.manual-doc td:first-child{min-width:7em;font-weight:700;color:var(--d-text)}
+
+@media screen and (min-width:1024px){
+  .manual-layout{grid-template-columns:232px minmax(0,1fr);gap:32px}
+  .manual-toc{position:sticky;top:24px;flex-direction:column;gap:1px;max-height:calc(100vh - 48px);overflow-y:auto;padding:0 6px 0 0}
+  .manual-toc a{padding:7px 12px;border:0;border-radius:9px;background:none;font-size:14px;white-space:normal}
+  .manual-toc a.toc-h2{margin-top:12px;color:var(--d-text);font-size:15px;font-weight:800}
+  .manual-toc a.toc-h2:first-child{margin-top:0}
+  .manual-toc a.toc-h3{display:block;padding-left:22px;font-size:13.5px;font-weight:600}
+  .manual-toc a:hover{background:var(--d-soft);color:var(--d-deep)}
+  .manual-toc a.on{border:0;background:var(--d-soft);color:var(--d-deep)}
+  .manual-doc{padding:34px 40px 44px}
+  .manual-doc h2{scroll-margin-top:24px}
+  .manual-doc h3{scroll-margin-top:24px}
+}
+
+@media screen and (max-width:640px){
+  .manual-switch{display:flex;width:100%}
+  .manual-switch button{flex:1;padding:0 8px}
+  .manual-doc{font-size:15.5px}
+  .manual-doc h2{font-size:21px}
+}
