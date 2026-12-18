@@ -918,3 +918,15 @@ body[data-feature="kill"] .k-team-card header .k-btn.k-tie.on{border-color:var(-
 @media (min-width:600px) and (max-width:1023px){
   .k-view.k-setup .k-team-grid,.k-view.k-setup .k-team-grid.squad{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 }
+
+/* 방송 화면 고르기 */
+.k-board-choice{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0}
+.k-board-choice>span{width:70px;color:var(--k-muted);font-size:13px;font-weight:800}
+.k-board-choice .k-seg{flex-wrap:wrap}
+.k-board-hint{margin:8px 0 10px;font-size:12px}
+.k-board-name small{display:block;color:var(--k-muted);font-size:11px;font-weight:600}
+.k-board-panel h3{margin:0}
+.k-board-panel .k-board-choice>span{width:100%}
+.k-board-panel .k-board-choice .k-seg{display:flex;width:100%}
+.k-board-panel .k-board-choice .k-seg .k-btn{flex:1 1 auto;padding:7px 6px}
+.k-board-panel .k-row{margin-top:12px}
