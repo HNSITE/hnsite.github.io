@@ -29,13 +29,14 @@ let showPlayers = mode === "player";
 let lastRanks = new Map();
 let rotation = 0;
 
+// [이름, 값 계산, 숫자 옆에 붙일 단위] — 숫자만 덩그러니 있으면 무슨 숫자인지 모른다.
 const METRICS = {
-  kills: ["킬", (p) => p.kills],
-  damage: ["딜량", (p) => p.damage],
-  kd: ["K/D", (p) => p.kills / Math.max(1, p.deaths)],
-  chickens: ["치킨", (p) => p.chickens],
-  survive: ["생존", (p) => p.rounds - p.deaths],
-  rounds: ["경기", (p) => p.rounds]
+  kills: ["킬", (p) => p.kills, "킬"],
+  damage: ["딜량", (p) => p.damage, "딜"],
+  kd: ["K/D", (p) => p.kills / Math.max(1, p.deaths), ""],
+  chickens: ["치킨", (p) => p.chickens, "회"],
+  survive: ["생존", (p) => p.rounds - p.deaths, "라운드"],
+  rounds: ["경기", (p) => p.rounds, "경기"]
 };
 
 const message = (text) => host.replaceChildren(h("p", { class: "b-wait" }, text));
@@ -88,12 +89,12 @@ function draw() {
   let table;
   let note;
   if (showPlayers) {
-    const [label] = METRICS[metric] || METRICS.kills;
+    const [label, , unit] = METRICS[metric] || METRICS.kills;
     note = ended ? "최종 결과" : `개인 ${label} 순위`;
     table = list(playerRows(match.rules).map((p) => {
       ranks.set(p.key, p.rank);
       const lead = p.value === "PERFECT" || Number(p.value) > 0;
-      return row(p.key, p.rank, { name: p.name, sub: p.team, note: `${p.rounds}경기`, value: p.value, lead });
+      return row(p.key, p.rank, { name: p.name, sub: p.team, note: `${p.rounds}경기`, value: [p.value, unit && p.value !== "PERFECT" ? h("small", {}, unit) : null], lead });
     }));
   } else {
     const ranked = rankTeams(teams, match.rules).slice(0, limit || undefined);
@@ -112,7 +113,8 @@ function draw() {
         sub: team.players.filter(Boolean).map((p) => p.name).join(" · "),
         bar: score.open ? null : h("div", { class: "bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
         note: score.chickens ? `🍗 ${score.chickens}` : "",
-        value: [score.score, targets.length > 1 && !score.open ? h("small", {}, `/${score.target}`) : null],
+        // 숫자만 있으면 무슨 숫자인지 모르니 단위를 붙인다. 목표가 여럿이면 팀마다 목표도 함께 적는다.
+        value: [score.score, h("small", {}, targets.length > 1 && !score.open ? `/${score.target}점` : "점")],
         lead: score.score > 0
       },`${team.state === "surrendered" ? "out" : ""} ${done ? "done" : ""}`);
     }));
