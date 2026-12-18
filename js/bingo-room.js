@@ -33,6 +33,7 @@ import {
   resolvedFeatureAccess,
   watchCurrentChannelAccess
 } from "./channel-context.js";
+import { planInfo } from "./plan.js";
 
 if (location.search) window.history.replaceState(null, "", location.pathname + location.hash);
 
@@ -568,7 +569,8 @@ async function transferOwner(targetUser) {
       const targetSlotRefs = [1, 2, 3, 4, 5].map((slot) => slotRef(targetUser.uid, slot));
       const targetSlotSnaps = await Promise.all(targetSlotRefs.map((ref) => transaction.get(ref)));
       const freeIndex = targetSlotSnaps.findIndex((snap) => !snap.exists());
-      if (freeIndex < 0) throw new Error("TARGET_ROOM_LIMIT");
+      // 한 관리자가 동시에 가질 수 있는 방 수는 채널 등급을 따른다.
+      if (freeIndex < 0 || targetSlotSnaps.filter((snap) => snap.exists()).length >= planInfo(currentContext?.channel).limits.bingoRooms) throw new Error("TARGET_ROOM_LIMIT");
 
       const targetSlot = String(freeIndex + 1);
       const targetSlotRef = targetSlotRefs[freeIndex];
@@ -597,7 +599,7 @@ async function transferOwner(targetUser) {
   } catch (error) {
     console.error(error);
     if (error.message === "TARGET_ROOM_LIMIT") {
-      await showNotice("선택한 관리자는 이미 활성 빙고방 5개를 소유하고 있습니다.");
+      await showNotice(`선택한 관리자는 이미 활성 빙고방 ${planInfo(currentContext?.channel).limits.bingoRooms}개를 소유하고 있습니다.`);
     } else {
       setMessage(firebaseErrorMessage(error, "방장 위임에 실패했습니다."));
     }
@@ -651,7 +653,7 @@ async function leaveRoom() {
 }
 async function closeRoom() {
   if (!isRoomManager() || isClosedRoom()) return;
-  if (!await showConfirm("빙고방을 종료하면 결과는 보관되고 더 이상 체크할 수 없습니다. 관리자별 5개 제한에서는 즉시 제외됩니다.", { title: "이 빙고방을 종료할까요?", confirmText: "방 종료" })) return;
+  if (!await showConfirm("빙고방을 종료하면 결과는 보관되고 더 이상 체크할 수 없습니다.", { title: "이 빙고방을 종료할까요?", confirmText: "방 종료" })) return;
   try {
     await runTransaction(db, async (transaction) => { const snap = await transaction.get(roomRef()); if (!snap.exists()) throw new Error("ROOM_NOT_FOUND"); const live = snap.data(); if (live.status === "closed") return; transaction.update(roomRef(), { status:"closed", closedAt:serverTimestamp(), closedByUid:currentUser.uid, updatedAt:serverTimestamp() }); if (live.ownerUid && live.ownerSlot) transaction.delete(slotRef(live.ownerUid,live.ownerSlot)); });
     await writeRoomAudit("room_close","빙고방 종료 및 결과 보관"); sessionStorage.removeItem(currentRoomStorageKey(currentContext.channelId)); sessionStorage.removeItem(archiveRoomStorageKey(currentContext.channelId)); location.replace("./bingo.html");

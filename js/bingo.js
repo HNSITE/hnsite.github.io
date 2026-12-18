@@ -36,6 +36,7 @@ import {
   setCurrentChannelId,
   watchCurrentChannelAccess
 } from "./channel-context.js";
+import { PAID_ONLY, countText, fullText, isFull, planInfo } from "./plan.js";
 
 let stopChannelAccessWatcher = null;
 
@@ -102,6 +103,8 @@ let randomAlphabetPreviewValues = [];
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const bingoAccess = () => resolvedFeatureAccess(currentContext, "bingo");
 const canCreateRoom = () => isChannelManager(currentContext) && bingoAccess() === "write";
+// 무료·유료 등급과 한도. 채널 문서가 바뀌면 바로 따라 바뀐다.
+const plan = () => planInfo(currentContext?.channel);
 const roomsRef = () => collection(db, "channels", currentContext.channelId, "bingoRooms");
 const roomRef = (roomId) => doc(db, "channels", currentContext.channelId, "bingoRooms", roomId);
 const boardRef = (roomId) => doc(db, "channels", currentContext.channelId, "bingoBoards", roomId);
@@ -497,7 +500,9 @@ function renderParticipantList() {
 
 function cloneRoomToForm(room) {
   if (!canCreateRoom()) { setMessage("채널 소유자 또는 관리자만 빙고방을 복제할 수 있습니다."); return; }
-  if (activeOwnedRooms().length >= 5) { setMessage("활성 빙고방을 이미 5개 소유하고 있습니다. 기존 방을 종료하거나 삭제한 뒤 복제해주세요."); return; }
+  const ownedCount = activeOwnedRooms().length;
+  if (isFull(ownedCount, plan().limits.bingoRooms)) { setMessage(fullText("동시에 열 수 있는 빙고방", "bingoRooms", ownedCount, plan())); return; }
+  if (room.boardType === "text" && !plan().limits.bingoText) { setMessage(PAID_ONLY); return; }
   cloneSourceRoomId = room.id;
   cloneCellValues = [...(roomSummaries.get(room.id)?.cellValues || [])];
   randomAlphabetPreviewValues = [];
@@ -555,11 +560,15 @@ async function createRoom(event) {
   event.preventDefault();
   setMessage("");
   if (!canCreateRoom()) { setMessage("빙고방은 채널 소유자 또는 관리자만 만들 수 있습니다."); return; }
-  if (activeOwnedRooms().length >= 5) { setMessage("관리자 한 명이 동시에 소유할 수 있는 활성 빙고방은 최대 5개입니다."); return; }
+  const roomPlan = plan();
+  const ownedCount = activeOwnedRooms().length;
+  if (isFull(ownedCount, roomPlan.limits.bingoRooms)) { setMessage(fullText("동시에 열 수 있는 빙고방", "bingoRooms", ownedCount, roomPlan)); return; }
 
   const name = document.getElementById("roomName").value.trim();
   const size = Number(roomSizeSelect.value);
   const boardType = ["alphabet", "text"].includes(boardTypeSelect.value) ? boardTypeSelect.value : "number";
+  if (boardType === "text" && !roomPlan.limits.bingoText) return setMessage(PAID_ONLY);
+  if (roomImage.files?.[0] && !roomPlan.limits.bingoImage) return setMessage(PAID_ONLY);
   const alphabetMode = boardType === "alphabet" ? (alphabetModeSelect.value === "custom" ? "custom" : "random") : "none";
   const imageFile = roomImage.files?.[0] || null;
   const participantUids = [...selectedParticipantUids];
@@ -609,7 +618,7 @@ async function createRoom(event) {
     }
     createRoomButton.textContent = "방 생성 중...";
     await runTransaction(db, async (transaction) => {
-      const candidateRefs = [1, 2, 3, 4, 5].map((slot) => slotRef(currentUser.uid, slot));
+      const candidateRefs = Array.from({ length: roomPlan.limits.bingoRooms }, (_, i) => slotRef(currentUser.uid, i + 1));
       const candidateSnaps = await Promise.all(candidateRefs.map((ref) => transaction.get(ref)));
       const freeIndex = candidateSnaps.findIndex((snap) => !snap.exists());
       if (freeIndex < 0) throw new Error("ROOM_LIMIT");
@@ -637,7 +646,7 @@ async function createRoom(event) {
         console.error("빙고방 생성 실패 데이터 정리 오류", cleanupError);
       }
     }
-    setMessage(error.message === "ROOM_LIMIT" ? "활성 빙고방 5개가 이미 사용 중입니다." : firebaseErrorMessage(error, error.message || "빙고방 생성에 실패했습니다."));
+    setMessage(error.message === "ROOM_LIMIT" ? fullText("동시에 열 수 있는 빙고방", "bingoRooms", roomPlan.limits.bingoRooms, roomPlan) : firebaseErrorMessage(error, error.message || "빙고방 생성에 실패했습니다."));
   } finally {
     createRoomButton.disabled = false;
     createRoomButton.textContent = "빙고방 생성";
@@ -656,12 +665,26 @@ async function refreshAll() {
   await loadVisibleRooms();
   await loadRoomSummaries();
   renderRoomList();
+  applyPlanLocks();
 }
+
+// 등급에 없는 기능에는 잠금 표시를 단다. 눌러도 알림만 뜨고, 방 수는 버튼 옆에 보여 준다.
+function applyPlanLocks() {
+  if (!currentContext?.channel || !currentUser) return;
+  const { limits } = plan();
+  const textOption = boardTypeSelect.querySelector('option[value="text"]');
+  if (textOption) textOption.textContent = limits.bingoText ? "자유 텍스트 빙고" : "🔒 자유 텍스트 빙고";
+  const pick = roomImage.closest(".file-pick");
+  if (pick?.firstChild?.nodeType === Node.TEXT_NODE) pick.firstChild.nodeValue = limits.bingoImage ? "사진 고르기" : "🔒 사진 고르기";
+  document.getElementById("showCreateButton").textContent = `＋ 새 빙고방 ${countText(activeOwnedRooms().length, limits.bingoRooms)}`;
+}
+window.addEventListener("hnsite:channel-updated", applyPlanLocks);
 
 function showCreatePanel() {
   setMessage("");
   if (!canCreateRoom()) { setMessage("빙고방은 채널 소유자 또는 관리자만 만들 수 있습니다."); return; }
-  if (activeOwnedRooms().length >= 5) { setMessage("활성 빙고방을 이미 5개 소유하고 있습니다. 기존 방을 종료하거나 삭제해주세요."); return; }
+  const ownedCount = activeOwnedRooms().length;
+  if (isFull(ownedCount, plan().limits.bingoRooms)) { setMessage(fullText("동시에 열 수 있는 빙고방", "bingoRooms", ownedCount, plan())); return; }
   createPanel.classList.remove("hidden"); joinPanel.classList.add("hidden"); document.getElementById("bingoContent").classList.add("creating"); window.scrollTo({ top: 0 });
 }
 
@@ -674,7 +697,12 @@ document.querySelectorAll("#roomFilterBar [data-status]").forEach((button) => bu
   document.querySelectorAll("#roomFilterBar [data-status]").forEach((item) => item.classList.toggle("on", item === button));
 }));
 document.getElementById("refreshRoomsButton").addEventListener("click", async () => { try { await refreshAll(); } catch (error) { setMessage(firebaseErrorMessage(error, "방 목록을 새로고침하지 못했습니다.")); } });
-boardTypeSelect.addEventListener("change", () => { cloneCellValues = null; if (boardTypeSelect.value === "alphabet" && alphabetModeSelect.value === "random") resetRandomAlphabetPreview(); updateAlphabetOptions(); });
+let lastBoardType = "number";
+boardTypeSelect.addEventListener("change", () => {
+  // 자유 텍스트 빙고는 유료 채널 기능이다. 눌러 보면 알려 주고 이전 종류로 되돌린다.
+  if (boardTypeSelect.value === "text" && !plan().limits.bingoText) { boardTypeSelect.value = lastBoardType; setMessage(PAID_ONLY); return; }
+  lastBoardType = boardTypeSelect.value;
+  cloneCellValues = null; if (boardTypeSelect.value === "alphabet" && alphabetModeSelect.value === "random") resetRandomAlphabetPreview(); updateAlphabetOptions(); });
 alphabetModeSelect.addEventListener("change", () => { cloneCellValues = null; if (alphabetModeSelect.value === "random") resetRandomAlphabetPreview(); updateAlphabetOptions(); });
 roomSizeSelect.addEventListener("change", () => { cloneCellValues = null; randomAlphabetPreviewValues = []; if (boardTypeSelect.value === "alphabet" && alphabetModeSelect.value === "random") renderRandomAlphabetPreview(); if (boardTypeSelect.value === "alphabet" && alphabetModeSelect.value === "custom") renderCustomAlphabetGrid(); if (boardTypeSelect.value === "text") renderCustomTextGrid(); });
 shuffleRandomAlphabetButton?.addEventListener("click", () => {
@@ -696,6 +724,8 @@ roomStatusFilter?.addEventListener("change", () => { roomStatusValue = roomStatu
 roomTypeFilter?.addEventListener("change", () => { roomTypeValue = roomTypeFilter.value; renderRoomList(); });
 roomSort?.addEventListener("change", () => { roomSortValue = roomSort.value; renderRoomList(); });
 participantSearch.addEventListener("input", () => { participantSearchTerm = participantSearch.value.trim(); participantPage = 1; renderParticipantList(); });
+// 빙고 사진은 유료 채널 기능이다. 무료 채널에서는 사진 창을 열지 않고 알려 준다.
+roomImage.addEventListener("click", (event) => { if (!plan().limits.bingoImage) { event.preventDefault(); setMessage(PAID_ONLY); } });
 roomImage.addEventListener("change", () => { const file = roomImage.files?.[0]; if (!file) return imageUploadStatus.textContent = ""; if (!file.type?.startsWith("image/")) { roomImage.value = ""; imageUploadStatus.textContent = "이미지 파일만 선택할 수 있습니다."; return; } imageUploadStatus.textContent = `선택한 사진: ${file.name}`; });
 document.getElementById("createRoomForm").addEventListener("submit", createRoom);
 document.getElementById("logoutButton").addEventListener("click", async () => { stopChannelAccessWatcher?.(); await signOut(auth); location.replace("./index.html"); });

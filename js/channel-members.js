@@ -14,6 +14,7 @@ import {
   isChannelManager,
   normalizeMemberStatus
 } from "./channel-context.js";
+import { countText, fullText, isFull, planInfo } from "./plan.js";
 
 const PAGE_SIZE = 10;
 
@@ -42,8 +43,37 @@ function approvedMembers() {
   return members.filter((member) => member.status === "approved");
 }
 
+// 무료·유료 한도. 이미 있는 멤버는 그대로 두고, 새로 늘리는 일만 막는다.
+const adminCount = () => approvedMembers().filter((member) => member.role === "admin").length;
+const limitError = (text) => Object.assign(new Error(text), { limit: true });
+const errorText = (error, fallback) => (error?.limit ? error.message : firebaseErrorMessage(error, fallback));
+
+function checkMemberLimit(role) {
+  const plan = planInfo(activeContext?.channel);
+  const count = approvedMembers().length;
+  if (isFull(count, plan.limits.members)) throw limitError(fullText("채널 멤버", "members", count, plan, "명"));
+  if (role === "admin") checkAdminLimit();
+}
+
+function checkAdminLimit() {
+  const plan = planInfo(activeContext?.channel);
+  const count = adminCount();
+  if (isFull(count, plan.limits.admins)) throw limitError(fullText("관리자", "admins", count, plan, "명"));
+}
+
 function ensureButton() {
   if (!isChannelManager(defaultContext)) return null;
+
+  // 요금제 화면으로 가는 링크. 관리 메뉴 안에 들어간다.
+  const topNav = document.querySelector(".topbar-user");
+  if (topNav && !document.getElementById("pricingLink")) {
+    const pricingLink = document.createElement("a");
+    pricingLink.id = "pricingLink";
+    pricingLink.className = "topbar-link";
+    pricingLink.href = "./pricing.html";
+    pricingLink.textContent = "요금제";
+    topNav.appendChild(pricingLink);
+  }
 
   let button = document.getElementById("channelMemberApprovalButton");
   if (button) return button;
@@ -144,7 +174,7 @@ function updateModalCounts() {
   const pendingCount = document.getElementById("channelPendingTabCount");
   const approvedCount = document.getElementById("channelApprovedTabCount");
   if (pendingCount) pendingCount.textContent = String(pending);
-  if (approvedCount) approvedCount.textContent = String(approved);
+  if (approvedCount) approvedCount.textContent = countText(approved, planInfo(activeContext?.channel).limits.members);
 }
 
 function setTopbarBadge(count) {
@@ -252,7 +282,7 @@ function renderPendingItem(member) {
     } catch (error) {
       console.error("채널 가입 승인 실패", error);
       const message = document.getElementById("channelMemberApprovalMessage");
-      message.textContent = firebaseErrorMessage(error, "채널 가입 승인에 실패했습니다.");
+      message.textContent = errorText(error, "채널 가입 승인에 실패했습니다.");
       message.classList.remove("success");
       button.disabled = false;
       if (roleSelect) roleSelect.disabled = false;
@@ -318,7 +348,7 @@ function renderApprovedItem(member) {
       } catch (error) {
         console.error("채널 사용자 권한 변경 실패", error);
         const message = document.getElementById("channelMemberApprovalMessage");
-        message.textContent = firebaseErrorMessage(error, "사용자 권한 변경에 실패했습니다.");
+        message.textContent = errorText(error, "사용자 권한 변경에 실패했습니다.");
         message.classList.remove("success");
         roleButton.disabled = false;
         roleSelect.disabled = false;
@@ -467,6 +497,7 @@ async function updateMemberRole(member, nextRole) {
   if (!canEditMemberRole(member) || !["member", "admin"].includes(nextRole)) {
     throw new Error("이 사용자의 권한을 변경할 수 없습니다.");
   }
+  if (nextRole === "admin" && member.role !== "admin") checkAdminLimit();
 
   const channelId = activeContext.channelId;
   const memberRef = doc(db, "channels", channelId, "members", member.uid);
@@ -489,6 +520,7 @@ async function updateMemberRole(member, nextRole) {
 async function approveMember(member, requestedRole = "member") {
   const canChooseRole = canAssignAdminRole(activeContext);
   const role = canChooseRole && requestedRole === "admin" ? "admin" : "member";
+  checkMemberLimit(role);
   const channelId = activeContext.channelId;
   const memberRef = doc(db, "channels", channelId, "members", member.uid);
   const mirrorRef = doc(db, "users", member.uid, "memberships", channelId);

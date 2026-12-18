@@ -3,22 +3,37 @@ const header = nav?.closest(".app-topbar");
 
 const MANUAL_URL = "./manual.html";
 
-const MANAGE_ACTION_IDS = [
+// 관리 메뉴는 두 묶음이다. 이 채널에만 해당하는 것과, 플랫폼 전체를 다루는 것(개발자에게만 생긴다).
+const CHANNEL_ACTION_IDS = [
+  "adminDashboardButton",
+  "channelMemberApprovalButton",
+  "pricingLink",
+  "channelOwnerSettingsButton",
+  "channelShareButton"
+];
+
+const PLATFORM_ACTION_IDS = [
   "globalChannelManagementButton",
   "openCreateChannelButton",
   "globalCreateChannelButton",
   "openChannelRequestsButton",
   "globalChannelRequestsButton",
-  "adminDashboardButton",
-  "channelMemberApprovalButton",
-  "channelOwnerSettingsButton",
-  "channelShareButton"
+  "globalPlansLink",
+  "globalDevelopersButton"
 ];
+
+const MANAGE_GROUPS = [
+  { id: "topbarManageChannelGroup", label: "이 채널", ids: CHANNEL_ACTION_IDS },
+  { id: "topbarManagePlatformGroup", label: "플랫폼 전체", ids: PLATFORM_ACTION_IDS }
+];
+
+const MANAGE_ACTION_IDS = [...CHANNEL_ACTION_IDS, ...PLATFORM_ACTION_IDS];
 
 const MANAGE_BADGE_IDS = [
   "channelMemberPendingBadge",
   "channelRequestBadge",
-  "globalChannelRequestBadge"
+  "globalChannelRequestBadge",
+  "planRequestBadge"
 ];
 
 let currentProfile = null;
@@ -179,11 +194,7 @@ function ensureShell() {
         <span id="topbarManageBadge" class="topbar-count-badge hidden">0</span>
         <span class="topbar-caret" aria-hidden="true">⌄</span>
       </button>
-      <div id="topbarManageMenu" class="topbar-dropdown-menu topbar-manage-menu hidden">
-        <div class="topbar-dropdown-heading">
-          <strong>관리 메뉴</strong>
-        </div>
-      </div>
+      <div id="topbarManageMenu" class="topbar-dropdown-menu topbar-manage-menu hidden"></div>
     `;
     nav.appendChild(manageWrap);
   }
@@ -556,13 +567,32 @@ function syncKnownActions() {
   const profileActions = document.getElementById("topbarProfileActions");
   const updateSlot = document.getElementById("topbarUpdateSlot");
 
-  MANAGE_ACTION_IDS.forEach((id, index) => {
-    const action = document.getElementById(id);
-    if (!action || !manageMenu) return;
-    action.dataset.topbarOrder = String(index);
-    action.style.order = String(index + 1);
-    action.classList.add("topbar-dropdown-action");
-    if (action.parentElement !== manageMenu) manageMenu.appendChild(action);
+  MANAGE_GROUPS.forEach((group) => {
+    if (!manageMenu) return;
+    let box = document.getElementById(group.id);
+    if (!box) {
+      box = document.createElement("div");
+      box.id = group.id;
+      box.className = "topbar-manage-group hidden";
+      const title = document.createElement("p");
+      title.className = "topbar-manage-label";
+      title.textContent = group.label;
+      box.appendChild(title);
+      manageMenu.appendChild(box);
+    }
+
+    group.ids.forEach((id, index) => {
+      const action = document.getElementById(id);
+      if (!action) return;
+      action.dataset.topbarOrder = String(index);
+      action.style.order = String(index + 1);
+      action.classList.add("topbar-dropdown-action");
+      if (action.parentElement !== box) box.appendChild(action);
+    });
+
+    // 보이는 메뉴가 하나도 없으면 묶음 이름도 감춘다.
+    const anyShown = group.ids.some((id) => isActionVisible(document.getElementById(id)));
+    box.classList.toggle("hidden", !anyShown);
   });
 
   const profileButton = document.getElementById("profileManageButton");

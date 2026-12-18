@@ -17,6 +17,8 @@ import { isDeveloper, setCurrentChannelId } from "./channel-context.js";
 import { updateTopbarChannel } from "./topbar-menu.js";
 import { firebaseErrorMessage } from "./error-messages.js";
 import { showConfirm } from "./ui-dialog.js";
+import { REQUEST_COLLECTION } from "./plan.js";
+import { openDeveloperManager } from "./developer-admins.js";
 import { openChannelMemberManagement } from "./channel-members.js";
 import {
   channelNameRegistryRef,
@@ -38,6 +40,7 @@ let ownerUsersByUid = new Map();
 let pendingRequests = [];
 let requestPage = 1;
 let requestUnsubscribe = null;
+let planRequestUnsubscribe = null;
 let selectedRequestUid = "";
 let managedChannels = [];
 let channelManageSearch = "";
@@ -66,6 +69,16 @@ function ensureButtons() {
     manageButton.type = "button";
     manageButton.textContent = "전체 채널 관리";
 
+    // 무료·유료 등급 관리 화면으로 가는 링크. 개발자에게만 보인다.
+    if (!document.getElementById("globalPlansLink")) {
+      const plansLink = document.createElement("a");
+      plansLink.id = "globalPlansLink";
+      plansLink.className = "topbar-link";
+      plansLink.href = "./plans.html";
+      plansLink.innerHTML = '등급 관리 <span id="planRequestBadge" class="channel-request-badge hidden">0</span>';
+      nav.appendChild(plansLink);
+    }
+
     const anchorCandidate =
       document.getElementById("openCreateChannelButton") ||
       document.getElementById("globalCreateChannelButton");
@@ -74,6 +87,17 @@ function ensureButtons() {
         ? anchorCandidate
         : nav.querySelector(".topbar-email");
     nav.insertBefore(manageButton, anchor || nav.firstChild);
+  }
+
+  // 개발자를 새로 등록하거나 해제하는 창. 개발자에게만 보인다.
+  if (!document.getElementById("globalDevelopersButton")) {
+    const developersButton = document.createElement("button");
+    developersButton.id = "globalDevelopersButton";
+    developersButton.className = "topbar-link";
+    developersButton.type = "button";
+    developersButton.textContent = "개발자 관리";
+    developersButton.addEventListener("click", () => openDeveloperManager(currentUser));
+    nav.appendChild(developersButton);
   }
 
   const pageCreateButton = document.getElementById("openCreateChannelButton");
@@ -444,7 +468,7 @@ async function createChannel(event) {
         ownerUid,
         createdBy: currentUser.uid,
         status: "active",
-        subscriptionStatus: "beta",
+        subscriptionStatus: "free",
         bingoEnabled,
         killEnabled,
         killPlan: "none",
@@ -670,6 +694,23 @@ function startRequestWatcher() {
   );
 }
 
+// 채널에서 들어온 유료 신청 수를 "등급 관리" 옆에 숫자로 보여 준다.
+function startPlanRequestWatcher() {
+  if (planRequestUnsubscribe || !isDeveloper(currentProfile)) return;
+
+  planRequestUnsubscribe = onSnapshot(
+    collection(db, REQUEST_COLLECTION),
+    (snapshot) => {
+      const badge = document.getElementById("planRequestBadge");
+      if (!badge) return;
+      const count = snapshot.docs.length;
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.classList.toggle("hidden", count === 0);
+    },
+    (error) => console.error("유료 신청 실시간 조회 실패", error)
+  );
+}
+
 async function loadManagedChannels() {
   const snapshot = await getDocs(collection(db, "channels"));
   managedChannels = snapshot.docs
@@ -770,10 +811,11 @@ function makeManagedChannelCard(channel) {
       <label>
         이용 상태
         <select data-field="subscription">
+          <option value="free"${channel.subscriptionStatus === "free" ? " selected" : ""}>무료</option>
           <option value="beta"${channel.subscriptionStatus === "beta" ? " selected" : ""}>베타</option>
           <option value="trial"${channel.subscriptionStatus === "trial" ? " selected" : ""}>체험</option>
-          <option value="active"${channel.subscriptionStatus === "active" ? " selected" : ""}>이용 중</option>
-          <option value="expired"${channel.subscriptionStatus === "expired" ? " selected" : ""}>기간 만료</option>
+          <option value="active"${channel.subscriptionStatus === "active" ? " selected" : ""}>유료</option>
+          <option value="expired"${channel.subscriptionStatus === "expired" ? " selected" : ""}>만료</option>
         </select>
       </label>
 
@@ -879,7 +921,8 @@ async function saveManagedChannel(channel, card) {
   const name = nameCheck.name;
   const status = card.querySelector('[data-field="status"]').value;
   const subscriptionStatus = card.querySelector('[data-field="subscription"]').value;
-  const subscriptionEndsAt = timestampFromDateInput(card.querySelector('[data-field="ends"]').value);
+  // 무료는 만료일이 없다.
+  const subscriptionEndsAt = subscriptionStatus === "free" ? null : timestampFromDateInput(card.querySelector('[data-field="ends"]').value);
   const bingoEnabled = status === "active" && card.querySelector('[data-field="bingo"]').checked;
   const killEnabled = status === "active" && card.querySelector('[data-field="kill"]').checked;
 
@@ -1080,6 +1123,7 @@ export async function initDeveloperChannelTools(user, profile, context = null) {
   if (document.getElementById("globalChannelRequestsButton")) {
     startRequestWatcher();
   }
+  startPlanRequestWatcher();
 
   try {
     await loadOwnerUsers();

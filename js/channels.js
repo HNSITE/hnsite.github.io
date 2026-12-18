@@ -2599,7 +2599,7 @@ async function createChannel(
               "active",
 
             subscriptionStatus:
-              "beta",
+              "free",
 
             bingoEnabled,
 
@@ -3923,14 +3923,6 @@ onAuthStateChanged(
           "hidden",
           developer
         );
-
-
-      const headCreateChannel = document.getElementById("headCreateChannelButton");
-      headCreateChannel.classList.toggle("hidden", !developer);
-      headCreateChannel.addEventListener("click", (event) => {
-        event.stopPropagation();
-        openCreateChannelButton.click();
-      });
 
 
       if (developer) {
