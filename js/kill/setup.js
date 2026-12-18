@@ -578,7 +578,7 @@ export function setupView(app, root, { matchId }) {
           clearAll();
           commit();
         }, "ghost small", { disabled: !chosen.size })),
-      app.members ? linkNotice(app, () => screen.redraw()) : h("p", { class: "k-empty" }, "채널 사용자를 불러오는 중입니다…"),
+      app.members ? linkNotice(app, () => screen.redraw()) : h("p", { class: "k-empty hn-wait-inline" }, "채널 사용자를 불러오는 중입니다…"),
       blocked.length ? h("div", { class: "k-notice bad k-blocked" },
         h("b", {}, `참가할 수 없는 ${blocked.length}명`),
         h("small", {}, "채널 사용자 계정이 연결되어 있지 않습니다."),
@@ -748,7 +748,7 @@ export function setupView(app, root, { matchId }) {
     load();
     const match = app.match(matchId);
     if (!app.isManager) return h("p", { class: "k-empty" }, "관리자만 볼 수 있습니다.");
-    if (!match || !d) return h("p", { class: "k-empty" }, app.ready ? "회차를 찾을 수 없습니다." : "불러오는 중입니다…");
+    if (!match || !d) return h("p", { class: app.ready ? "k-empty" : "k-empty hn-wait" }, app.ready ? "회차를 찾을 수 없습니다." : "불러오는 중입니다…");
     if (match.status !== "draft") return h("div", { class: "panel" }, h("p", {}, "이미 시작한 회차입니다."), button("홈으로", () => app.go("home")));
     app.watchMembers();
 

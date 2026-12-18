@@ -7,11 +7,16 @@ import { h } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
 const channelId = params.get("c") || "";
-const mode = params.get("view") || "team"; // team | player | rotate
-const metric = params.get("metric") || "kills";
+const clear = params.get("bg") === "clear";
+// 방송용(배경 없음) 주소는, 주소에 적지 않은 것을 사이트에서 고른 대로 보여 준다. 시청자 주소는 팀 순위 그대로다.
+const followView = clear && !params.get("view");
+const followLayout = clear && !params.get("layout");
+const CHOICES = { team: ["team", "kills"], kills: ["player", "kills"], damage: ["player", "damage"], rotate: ["rotate", "kills"] };
+let mode = params.get("view") || "team"; // team | player | rotate
+let metric = params.get("metric") || "kills";
 const limit = Number(params.get("top")) || 0;
 const seconds = Math.max(5, Number(params.get("sec")) || 15);
-document.body.classList.toggle("clear", params.get("bg") === "clear");
+document.body.classList.toggle("clear", clear);
 document.body.classList.toggle("narrow", params.get("layout") === "narrow");
 
 const host = document.getElementById("board");
@@ -22,6 +27,7 @@ let matchId = "";
 let stops = [];
 let showPlayers = mode === "player";
 let lastRanks = new Map();
+let rotation = 0;
 
 const METRICS = {
   kills: ["킬", (p) => p.kills],
@@ -134,13 +140,34 @@ function watchMatch(id) {
   ];
 }
 
-if (mode === "rotate") setInterval(() => { showPlayers = !showPlayers; lastRanks = new Map(); moves.clear(); draw(); }, seconds * 1000);
+function flip() {
+  showPlayers = !showPlayers;
+  lastRanks = new Map();
+  moves.clear();
+  draw();
+}
+
+function setView(nextMode, nextMetric) {
+  if (nextMode !== mode || nextMetric !== metric) {
+    mode = nextMode;
+    metric = nextMetric;
+    showPlayers = mode === "player";
+    lastRanks = new Map();
+    moves.clear();
+  }
+  if (mode === "rotate" && !rotation) rotation = setInterval(flip, seconds * 1000);
+  else if (mode !== "rotate" && rotation) { clearInterval(rotation); rotation = 0; }
+}
+
+setView(mode, metric);
 
 if (!channelId) message("주소에 채널 정보가 없습니다.");
 else {
   onSnapshot(doc(db, "channels", channelId, "kill", "public"), (snap) => {
     board = snap.exists() ? snap.data() : null;
     if (!board?.enabled) { watchMatch(""); board = null; return message("지금은 공개하지 않는 순위표입니다."); }
+    if (followView) setView(...(CHOICES[board.view] || CHOICES.team));
+    if (followLayout) document.body.classList.toggle("narrow", board.layout === "narrow");
     watchMatch(board.activeMatchId || board.lastMatchId || "");
     draw();
   }, () => {

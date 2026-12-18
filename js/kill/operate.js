@@ -4,6 +4,7 @@ import * as store from "./store.js";
 import {
   GROUP_LABEL, TEAM_SIZE, autoTeamName, hasPartialInput, botExceedsKills, newId, normalizeName, num, parseCount, rankTeams, teamBase
 } from "./calc.js";
+import { boardPickers, copyAddress } from "./broadcast.js";
 import { ruleList, rulesForm } from "./forms.js";
 import { createNewMatch } from "./home.js";
 import { channelPlayers, ensureEntries, pendingUids } from "./players.js";
@@ -207,7 +208,7 @@ export function operateView(app, root) {
         button("+ 새 회차 만들기", () => createNewMatch(app), "primary"),
         button("경기 현황으로", () => app.go("home"), "ghost")));
     const teams = app.teams(match.id);
-    if (!teams) return h("p", { class: "k-empty" }, "불러오는 중입니다…");
+    if (!teams) return h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…");
     const ranked = rankTeams(teams, match.rules);
     const allOut = teams.length && teams.every((t) => t.state === "surrendered");
     // 누가 입력이 밀렸는지, 마지막으로 언제 바뀌었는지 한눈에 보이게 한다.
@@ -236,13 +237,23 @@ export function operateView(app, root) {
         h("section", { class: "panel" },
           h("div", { class: "k-title-row" }, h("h2", {}, match.title), h("span", { class: "k-chip live" }, "● 진행 중")),
           ruleList(match.rules)),
+        h("section", { class: "panel k-board-panel" },
+          h("h3", {}, "방송 화면"),
+          app.publicDoc.enabled ? [
+            boardPickers(app),
+            h("div", { class: "k-row" },
+              button("OBS 주소 복사", () => copyAddress(app.boardUrl()), "small"),
+              button("열어 보기", () => window.open(app.boardUrl(), "_blank", "noopener"), "ghost small"))
+          ] : [
+            h("p", { class: "muted" }, "꺼져 있습니다. 켜야 OBS와 시청자 화면이 열립니다."),
+            button("설정에서 켜기", () => app.go("settings"), "ghost small")
+          ]),
         h("section", { class: "panel k-actions" },
           h("h3", {}, "경기 중 관리"),
           action("규칙 변경", "점수·치킨·봇킬 규칙", changeRules),
           action("맵 목록", "이번 회차에서 고를 수 있는 맵", editMaps),
           action("+ 중간 참여 팀", "늦게 온 사람으로 팀 추가", addTeam),
-          action("활동 기록", "누가 무엇을 바꿨는지", showLogs),
-          action("방송 화면 열기", "OBS·시청자용 순위표", () => window.open(app.boardUrl(), "_blank", "noopener"))),
+          action("활동 기록", "누가 무엇을 바꿨는지", showLogs)),
         h("section", { class: "panel k-finish" },
           h("h3", {}, "마감"),
           button("■ 회차 종료", finish, "danger big wide"),

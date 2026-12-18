@@ -45,10 +45,10 @@ export function matchView(app, root, { matchId }) {
   function render() {
     const match = app.match(matchId);
     if (!match || match.status === "draft" || (match.status === "deleted" && !app.isManager)) {
-      return h("p", { class: "k-empty" }, app.ready ? "볼 수 없는 회차입니다." : "불러오는 중입니다…");
+      return h("p", { class: app.ready ? "k-empty" : "k-empty hn-wait" }, app.ready ? "볼 수 없는 회차입니다." : "불러오는 중입니다…");
     }
     const teams = app.teams(matchId);
-    if (!teams) return h("p", { class: "k-empty" }, "불러오는 중입니다…");
+    if (!teams) return h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…");
     const ranked = rankTeams(teams, match.rules);
     const pid = app.myPid();
     const mine = teams.find((t) => t.players.some((p) => p?.pid === pid));
@@ -244,6 +244,7 @@ export function recordView(app, root) {
   }
 
   function render() {
+    if (!app.ready) return h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…");
     const seg = (options, current, set) => h("div", { class: "k-seg" }, options.map(([id, label]) => button(label, () => { set(id); screen.redraw(); }, current === id ? "on" : "")));
     return h("section", { class: "panel" },
       h("div", { class: "k-toolbar" },

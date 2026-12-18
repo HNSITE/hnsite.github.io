@@ -15,7 +15,7 @@ export async function createNewMatch(app) {
 
 export function homeView(app, root) {
   function render() {
-    if (!app.ready) return h("p", { class: "k-empty" }, "불러오는 중입니다…");
+    if (!app.ready) return h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…");
     const active = app.match(app.state.activeMatchId);
     const drafts = app.matches.filter((m) => m.status === "draft").sort((a, b) => b.createdAt - a.createdAt);
     const ended = app.matches.filter((m) => m.status === "ended").sort((a, b) => b.endedAt - a.endedAt);
@@ -42,7 +42,7 @@ export function homeView(app, root) {
             h("small", {}, score.reached ? "🎯 목표 달성" : `목표까지 ${score.remain}점`)))) : null,
           h("section", { class: "panel" },
             h("h3", {}, "실시간 순위"),
-            teams ? rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? open : null }) : h("p", { class: "k-empty" }, "불러오는 중입니다…"))
+            teams ? rankTable(ranked, { mine: mine?.id, onPick: app.isManager ? open : null }) : h("p", { class: "k-empty hn-wait-inline" }, "불러오는 중입니다…"))
         ],
         side: [
           h("section", { class: "k-hero k-live-mine" },

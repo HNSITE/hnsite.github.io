@@ -8,11 +8,11 @@ export function teamsView(app, root) {
   let order = "number";
 
   function render() {
-    if (!app.ready) return h("p", { class: "k-empty" }, "불러오는 중입니다…");
+    if (!app.ready) return h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…");
     const active = app.match(app.state.activeMatchId);
     if (active?.status !== "active") return h("p", { class: "k-empty" }, "진행 중인 회차가 없습니다. 회차가 시작되면 팀 구성을 볼 수 있습니다.");
     const teams = app.teams(active.id);
-    if (!teams) return h("p", { class: "k-empty" }, "불러오는 중입니다…");
+    if (!teams) return h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…");
 
     const myPid = app.myPid();
     const query = normalizeName(find);

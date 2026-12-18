@@ -906,7 +906,7 @@ export function sheetView(app, root, { matchId, teamId }) {
 
   function refresh() {
     if (destroyed) return;
-    if (!match() || !teams()) { bodyHost.replaceChildren(h("p", { class: "k-empty" }, "불러오는 중입니다…")); return; }
+    if (!match() || !teams()) { bodyHost.replaceChildren(h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…")); return; }
     if (!team()) { bodyHost.replaceChildren(h("p", { class: "k-empty" }, "팀을 찾을 수 없습니다.")); return; }
     if (!canSee()) {
       for (const host of [headHost, statsHost, toolHost, dangerHost]) host.replaceChildren();
@@ -918,7 +918,7 @@ export function sheetView(app, root, { matchId, teamId }) {
     drawHead();
     rankHost.classList.toggle("hidden", !pref.rank);
     if (pref.rank) rankHost.replaceChildren(h("h3", {}, "실시간 순위"), rankTable(rankTeams(teams(), rules()), { compact: true, mine: teamId, onPick: app.isManager ? (tid) => app.go(`sheet/${matchId}/${tid}`) : null }));
-    if (server === null) { bodyHost.replaceChildren(h("p", { class: "k-empty" }, "시트를 불러오는 중입니다…")); structure = ""; return; }
+    if (server === null) { bodyHost.replaceChildren(h("p", { class: "k-empty hn-wait-inline" }, "시트를 불러오는 중입니다…")); structure = ""; return; }
     drawNotices();
     drawTools();
     const next = JSON.stringify([pref.mode, pref.detail, gen, rowCount(), pref.mode === "grid" ? gridRows() : 0, team().players.map((p) => p?.pid), rules().rotation, match().maps.map((m) => [m.id, m.name, m.active])]);
