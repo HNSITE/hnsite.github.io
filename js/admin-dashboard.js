@@ -41,7 +41,7 @@ function ensureModal() {
       <div class="admin-modal-header"><div><p class="eyebrow">CHANNEL DASHBOARD</p><h2>채널 현황</h2><p id="dashboardChannelName" class="muted"></p></div><button class="modal-close-button" data-close-dashboard type="button">×</button></div>
       <div id="dashboardStats" class="dashboard-stats"></div>
       <div class="dashboard-export-actions"><button id="exportMembersCsv" class="secondary" type="button">멤버 CSV</button><button id="exportRoomsCsv" class="secondary" type="button">빙고방 CSV</button><button id="exportChickenCsv" class="secondary" type="button">치킨 기록 CSV</button></div>
-      <div class="dashboard-recent-grid"><section><h3>최근 빙고방 작업</h3><div id="dashboardRoomLogs" class="dashboard-log-list"></div></section><section><h3>이용 안내</h3><div class="dashboard-log-list"><div><strong>빙고방 생성 권한</strong><small>채널 소유자·관리자만 생성할 수 있습니다.</small></div><div><strong>관리자별 활성 방</strong><small>한 명당 최대 5개까지 유지할 수 있습니다.</small></div></div></section></div>
+      <div class="dashboard-recent-grid"><section><h3>최근 빙고방 작업</h3><div id="dashboardRoomLogs" class="dashboard-log-list"></div></section></div>
     </section>`;
   document.body.appendChild(modal);
   modal.querySelectorAll("[data-close-dashboard]").forEach((el) => el.addEventListener("click", closeDashboard));

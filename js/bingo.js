@@ -56,7 +56,6 @@ const boardTypeSelect = document.getElementById("boardType");
 const roomSizeSelect = document.getElementById("roomSize");
 const alphabetOptions = document.getElementById("alphabetOptions");
 const alphabetModeSelect = document.getElementById("alphabetMode");
-const alphabetModeHelp = document.getElementById("alphabetModeHelp");
 const randomAlphabetPanel = document.getElementById("randomAlphabetPanel");
 const randomAlphabetGrid = document.getElementById("randomAlphabetGrid");
 const randomAlphabetCount = document.getElementById("randomAlphabetCount");
@@ -261,7 +260,6 @@ function updateAlphabetOptions() {
   textOptions?.classList.toggle("hidden", !isText);
   randomAlphabetPanel.classList.toggle("hidden", !isRandom);
   customAlphabetPanel.classList.toggle("hidden", !isCustom);
-  alphabetModeHelp.textContent = isCustom ? "직접 지정한 알파벳이 모든 참가자에게 같은 순서로 표시됩니다." : "A~Z를 섞어 배치합니다. 아래 미리보기에서 원하는 배치가 나올 때까지 다시 셔플할 수 있습니다.";
   if (isRandom) renderRandomAlphabetPreview();
   if (isCustom) renderCustomAlphabetGrid();
   if (isText) renderCustomTextGrid();
@@ -391,7 +389,7 @@ function renderLobbyChrome() {
   roomSearch.classList.toggle("hidden", !total);
   document.getElementById("lobbySubtitle").textContent = total
     ? `진행 중 ${total - closed}개 · 종료 ${closed}개`
-    : "치킨 먹을 때마다 칸을 함께 체크해요.";
+    : "";
 }
 function emptyLobby() {
   const box = document.createElement("div");
@@ -698,7 +696,7 @@ roomStatusFilter?.addEventListener("change", () => { roomStatusValue = roomStatu
 roomTypeFilter?.addEventListener("change", () => { roomTypeValue = roomTypeFilter.value; renderRoomList(); });
 roomSort?.addEventListener("change", () => { roomSortValue = roomSort.value; renderRoomList(); });
 participantSearch.addEventListener("input", () => { participantSearchTerm = participantSearch.value.trim(); participantPage = 1; renderParticipantList(); });
-roomImage.addEventListener("change", () => { const file = roomImage.files?.[0]; if (!file) return imageUploadStatus.textContent = "방마다 1장. 큰 사진은 알아서 줄여서 저장합니다."; if (!file.type?.startsWith("image/")) { roomImage.value = ""; imageUploadStatus.textContent = "이미지 파일만 선택할 수 있습니다."; return; } imageUploadStatus.textContent = `선택한 사진: ${file.name}`; });
+roomImage.addEventListener("change", () => { const file = roomImage.files?.[0]; if (!file) return imageUploadStatus.textContent = ""; if (!file.type?.startsWith("image/")) { roomImage.value = ""; imageUploadStatus.textContent = "이미지 파일만 선택할 수 있습니다."; return; } imageUploadStatus.textContent = `선택한 사진: ${file.name}`; });
 document.getElementById("createRoomForm").addEventListener("submit", createRoom);
 document.getElementById("logoutButton").addEventListener("click", async () => { stopChannelAccessWatcher?.(); await signOut(auth); location.replace("./index.html"); });
 updateAlphabetOptions();

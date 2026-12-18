@@ -191,7 +191,6 @@ function createUpdateModal() {
         <div>
           <p class="eyebrow">WHAT'S NEW</p>
           <h2 id="updateNewsTitle">업데이트 소식</h2>
-          <p>사용에 필요한 주요 변경사항만 안내합니다.</p>
         </div>
         <div class="update-news-header-actions">
           <button id="updateManageButton" class="secondary compact-button hidden" type="button">업데이트 관리</button>

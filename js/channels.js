@@ -1504,10 +1504,6 @@ function renderDirectoryChannels() {
           찾을 채널 이름을 입력해주세요.
         </strong>
 
-        <span>
-          검색 결과에서 원하는 채널에 가입 신청할 수 있습니다.
-        </span>
-
       </div>
     `;
 
@@ -1568,10 +1564,6 @@ function renderDirectoryChannels() {
           검색 결과가 없습니다.
         </strong>
 
-        <span>
-          다른 채널 이름으로 검색해보세요.
-        </span>
-
       </div>
     `;
 
@@ -1626,7 +1618,7 @@ function renderDirectoryChannels() {
         name: channel.name || "HNSITE 채널",
         photoURL: channel.photoURL,
         owned: false,
-        subtitle: developer ? "" : "가입 신청 후 승인되면 입장할 수 있어요",
+        subtitle: "",
         tags: [
           full.bingoEnabled ? ["빙고", "plain"] : null,
           full.killEnabled ? ["킬내기", "plain"] : null
@@ -2898,7 +2890,7 @@ async function requestChannelCreation() {
   }
 
   const confirmed = await showConfirm(
-    "새 채널을 만들어 달라고 개발자에게 신청합니다. 승인되면 내 채널이 생깁니다.",
+    "개발자에게 채널 생성을 신청합니다.",
     {
       title: "채널 생성 신청",
       confirmText: "신청하기"

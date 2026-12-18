@@ -85,9 +85,6 @@ function watchMatch({ user, profile, context, match, rank }) {
         h("div", { class: "home-head" }, h("h2", {}, "킬내기"), h("a", { class: "home-link", href: "./kill.html#/record" }, "기록·전적 ›")),
         h("div", { class: "home-idle" },
           h("b", {}, "지금 진행 중인 회차가 없습니다"),
-          h("p", {}, manager
-            ? (drafts.length ? "준비하던 회차를 이어서 시작하거나 새로 만들 수 있습니다." : "참가자를 고르고 팀을 짜면 바로 시작할 수 있습니다.")
-            : "관리자가 회차를 시작하면 여기에 내 팀과 순위가 나타납니다."),
           manager ? h("a", { class: "page-button primary", href: "./kill.html#/home" }, drafts.length ? "새 회차 만들기" : "다음 회차 준비하기") : null),
         drafts.length ? h("div", { class: "home-list" },
           h("p", { class: "home-title" }, `준비 중인 회차 ${drafts.length}개`),
@@ -190,7 +187,6 @@ async function loadBingo({ user, context, root }) {
         h("div", { class: "home-idle" },
           h("span", { class: "empty-art", "aria-hidden": "true" }, Array.from({ length: 9 }, () => h("i", {}))),
           h("b", {}, "참여 중인 빙고방이 없습니다"),
-          h("p", {}, "방을 만들면 참가자와 함께 칸을 체크할 수 있어요."),
           h("a", { class: "page-button primary", href: "./bingo.html#create" }, "빙고방 만들기")));
       return;
     }

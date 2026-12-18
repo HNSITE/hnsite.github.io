@@ -103,12 +103,10 @@ function askNickname(user, existingName) {
   card.classList.add("join-card");
   card.innerHTML = `
     <div class="brand">HNSITE</div>
-    <h1>게임에서 쓰는 닉네임을 알려주세요</h1>
-    <p class="muted">순위표와 방송 화면에 이 이름이 보입니다. Google 이름은 보이지 않습니다.</p>
+    <h1>게임 닉네임</h1>
     <form id="joinForm" novalidate>
       <label for="joinName">닉네임</label>
-      <input id="joinName" type="text" maxlength="20" autocomplete="nickname" placeholder="게임 닉네임">
-      <small class="muted">2~20자 · 나중에 ‘내 정보’에서 바꿀 수 있어요</small>
+      <input id="joinName" type="text" maxlength="20" autocomplete="nickname" placeholder="2~20자">
       <p class="join-preview">이렇게 보여요 <b id="joinPreview">닉네임</b></p>
       <p id="joinMessage" class="message" role="alert"></p>
       <button id="joinSubmit" type="submit">이 이름으로 시작하기</button>

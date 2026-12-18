@@ -74,7 +74,6 @@ function ensureShareModal() {
         <div>
           <p class="eyebrow">CHANNEL SHARE</p>
           <h2 id="channelShareTitle">채널 공유</h2>
-          <p class="muted">링크를 받은 사용자는 로그인 후 이 채널에 가입 신청할 수 있습니다.</p>
         </div>
         <button class="modal-close-button" data-close-channel-share type="button" aria-label="닫기">×</button>
       </div>
@@ -162,7 +161,6 @@ function ensureSettingsModal() {
         <div>
           <p class="eyebrow">CHANNEL SETTINGS</p>
           <h2 id="channelOwnerSettingsTitle">채널 설정</h2>
-          <p class="muted">채널 이름, 프로필 사진과 공유 링크를 관리합니다.</p>
         </div>
         <button class="modal-close-button" data-close-channel-owner-settings type="button" aria-label="닫기">×</button>
       </div>
@@ -186,7 +184,7 @@ function ensureSettingsModal() {
             <div class="channel-profile-photo-controls">
               <label class="secondary channel-profile-photo-select" for="channelOwnerPhotoInput">사진 선택</label>
               <input id="channelOwnerPhotoInput" class="visually-hidden" type="file" accept="image/*" />
-              <small id="channelOwnerPhotoStatus" class="muted">가운데 기준 정사각형으로 자동 조정되며 작게 압축해 저장합니다.</small>
+              <small id="channelOwnerPhotoStatus" class="muted"></small>
             </div>
           </div>
         </div>
@@ -230,7 +228,7 @@ function openSettingsModal() {
   checkedChannelNameKey = key;
   resetSelectedProfileImage();
   modal.querySelector("#channelOwnerPhotoInput").value = "";
-  modal.querySelector("#channelOwnerPhotoStatus").textContent = "가운데 기준 정사각형으로 자동 조정되며 작게 압축해 저장합니다.";
+  modal.querySelector("#channelOwnerPhotoStatus").textContent = "";
   modal.querySelector("#channelOwnerName").value = name;
   modal.querySelector("#channelOwnerShareLink").value = buildChannelShareUrl(name);
   renderProfilePreview(currentContext.channel.photoURL || "");
@@ -271,7 +269,7 @@ async function handleProfilePhotoSelection(event) {
 
   if (!file) {
     renderProfilePreview(currentContext.channel.photoURL || "");
-    status.textContent = "가운데 기준 정사각형으로 자동 조정되며 작게 압축해 저장합니다.";
+    status.textContent = "";
     return;
   }
 

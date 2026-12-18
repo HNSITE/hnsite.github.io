@@ -129,7 +129,6 @@ function ensureCreateModal() {
         <div>
           <p class="eyebrow">DEVELOPER</p>
           <h2 id="globalCreateChannelTitle">새 채널 생성</h2>
-          <p class="muted">채널 이름, 소유자와 사용할 기능을 지정합니다.</p>
         </div>
         <button class="modal-close-button" data-close-global-create type="button" aria-label="닫기">×</button>
       </div>
@@ -157,7 +156,6 @@ function ensureCreateModal() {
               <span>킬내기</span>
             </label>
           </div>
-          <small class="muted">활성 채널은 하나 이상의 기능을 사용해야 하며 두 기능 모두 선택할 수 있습니다.</small>
         </fieldset>
         <p id="globalCreateChannelMessage" class="message"></p>
         <div class="channel-modal-actions">
@@ -264,7 +262,6 @@ function ensureRequestsModal() {
         <div>
           <p class="eyebrow">CHANNEL REQUEST</p>
           <h2 id="globalRequestsTitle">채널 생성 신청</h2>
-          <p class="muted">채널 생성을 요청한 사용자를 확인합니다.</p>
         </div>
         <button class="modal-close-button" data-close-global-requests type="button" aria-label="닫기">×</button>
       </div>
