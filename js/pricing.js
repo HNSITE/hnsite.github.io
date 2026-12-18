@@ -1,7 +1,7 @@
 // 요금제 화면: 무료·유료 카드와 비교표. 숫자는 plan.js 한곳에서 가져온다.
 // 로그인한 사람이면 열 수 있고, 지금 채널의 등급에는 "이용 중"이 붙는다.
 // 채널 소유자·관리자는 "유료 신청"을 누를 수 있다. 신청은 planRequests/{채널 id}에 하나만 쌓이고,
-// 개발자가 등급 관리 화면에서 승인하면 유료로 바뀐다.
+// 개발자가 플랫폼 관리 화면에서 승인하면 유료로 바뀐다.
 
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";

@@ -3901,20 +3901,15 @@ onAuthStateChanged(
             : "사용자";
 
 
+      // 개발자의 채널 생성·신청 처리는 플랫폼 관리(admin.html)로 옮겼다. 이 단추는 계속 숨겨 둔다.
       openCreateChannelButton
         .classList
-        .toggle(
-          "hidden",
-          !developer
-        );
+        .add("hidden");
 
 
       openChannelRequestsButton
         .classList
-        .toggle(
-          "hidden",
-          !developer
-        );
+        .add("hidden");
 
 
       requestChannelCreationButton
@@ -3950,9 +3945,6 @@ onAuthStateChanged(
 
 
         await syncChannelDirectoryForDeveloper();
-
-
-        startChannelRequestWatcher();
       }
 
 

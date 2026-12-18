@@ -4,6 +4,7 @@ const header = nav?.closest(".app-topbar");
 const MANUAL_URL = "./manual.html";
 
 // 관리 메뉴는 두 묶음이다. 이 채널에만 해당하는 것과, 플랫폼 전체를 다루는 것(개발자에게만 생긴다).
+// 플랫폼 관리는 넓은 화면에서 왼쪽 메뉴에 따로 있으므로, 이 메뉴의 두 번째 묶음은 좁은 화면에서만 보인다.
 const CHANNEL_ACTION_IDS = [
   "adminDashboardButton",
   "channelMemberApprovalButton",
@@ -13,13 +14,7 @@ const CHANNEL_ACTION_IDS = [
 ];
 
 const PLATFORM_ACTION_IDS = [
-  "globalChannelManagementButton",
-  "openCreateChannelButton",
-  "globalCreateChannelButton",
-  "openChannelRequestsButton",
-  "globalChannelRequestsButton",
-  "globalPlansLink",
-  "globalDevelopersButton"
+  "globalAdminLink"
 ];
 
 const MANAGE_GROUPS = [
@@ -31,10 +26,10 @@ const MANAGE_ACTION_IDS = [...CHANNEL_ACTION_IDS, ...PLATFORM_ACTION_IDS];
 
 const MANAGE_BADGE_IDS = [
   "channelMemberPendingBadge",
-  "channelRequestBadge",
-  "globalChannelRequestBadge",
-  "planRequestBadge"
+  "adminPendingBadge"
 ];
+
+const WIDE_SCREEN = "(min-width: 1024px)";
 
 let currentProfile = null;
 let currentContext = null;
@@ -121,8 +116,24 @@ function featureLinks() {
   return links;
 }
 
+function isDeveloperProfile() {
+  return currentProfile?.platformRole === "developer" || currentProfile?.role === "developer";
+}
+
+// 처리하지 않은 신청 수(채널 생성 신청 + 유료 신청). 개발자 도구가 계속 지켜보며 알려 준다.
+function adminPendingCount() {
+  const pending = window.hnsiteAdminPending || {};
+  return (pending.creation || 0) + (pending.plan || 0);
+}
+
+function pendingBadgeText() {
+  const count = adminPendingCount();
+  return count > 99 ? "99+" : String(count);
+}
+
 function activeKey() {
   const path = currentPathName();
+  if (path === "admin.html") return "admin";
   if (path === "bingo.html" || path === "bingo-room.html") return "bingo";
   if (path === "kill.html") return "kill";
   if (path === "app.html") return "app";
@@ -163,6 +174,13 @@ function ensureShell() {
     primary.className = "topbar-primary-links";
     const channelWrap = document.getElementById("topbarChannelWrap");
     channelWrap.insertAdjacentElement("afterend", primary);
+  }
+
+  if (!document.getElementById("topbarPlatformLinks")) {
+    const platform = document.createElement("div");
+    platform.id = "topbarPlatformLinks";
+    platform.className = "topbar-platform-links hidden";
+    document.getElementById("topbarPrimaryLinks").insertAdjacentElement("afterend", platform);
   }
 
   if (!document.getElementById("topbarUpdateSlot")) {
@@ -344,12 +362,31 @@ function renderPrimaryLinks() {
   renderBottomNav(links, active);
 }
 
+// 개발자에게만 보이는 '플랫폼 관리' 항목. 채널 기능 메뉴(홈·빙고·킬내기)와 따로 두고, 처리할 신청 수를 옆에 보여 준다.
+function renderPlatformLink() {
+  const container = document.getElementById("topbarPlatformLinks");
+  if (!container) return;
+
+  const developer = isDeveloperProfile();
+  container.classList.toggle("hidden", !developer);
+  if (!developer) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const count = adminPendingCount();
+  container.innerHTML = `
+    <a class="topbar-primary-link platform${activeKey() === "admin" ? " active" : ""}" href="./admin.html"><svg aria-hidden="true" viewBox="0 0 24 24">${NAV_ICONS.admin}</svg>플랫폼 관리${count ? `<span class="topbar-count-badge">${pendingBadgeText()}</span>` : ""}</a>
+  `;
+}
+
 const NAV_ICONS = {
   app: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',
   bingo: '<path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18"/>',
   kill: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
-  channels: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>'
+  channels: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  admin: '<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'
 };
 
 // 휴대폰에서 화면 아래에 두는 메뉴. 내용은 위 메뉴와 같다.
@@ -404,6 +441,7 @@ function renderContext() {
   );
 
   renderPrimaryLinks();
+  renderPlatformLink();
   renderProfile();
   renderManualLink();
 }
@@ -560,12 +598,38 @@ function isActionVisible(element) {
   );
 }
 
+// 좁은 화면에서 관리 메뉴로 플랫폼 관리에 들어가는 항목. 개발자에게만 있다.
+function ensureAdminLink(manageMenu) {
+  let link = document.getElementById("globalAdminLink");
+
+  if (!isDeveloperProfile()) {
+    link?.remove();
+    return;
+  }
+
+  if (!link && manageMenu) {
+    link = document.createElement("a");
+    link.id = "globalAdminLink";
+    link.href = "./admin.html";
+    link.innerHTML = '플랫폼 관리 <span id="adminPendingBadge" class="channel-request-badge hidden">0</span>';
+    manageMenu.appendChild(link);
+  }
+
+  const badge = document.getElementById("adminPendingBadge");
+  if (badge) {
+    setTextIfChanged(badge, pendingBadgeText());
+    badge.classList.toggle("hidden", adminPendingCount() === 0);
+  }
+}
+
 function syncKnownActions() {
   if (!nav) return;
 
   const manageMenu = document.getElementById("topbarManageMenu");
   const profileActions = document.getElementById("topbarProfileActions");
   const updateSlot = document.getElementById("topbarUpdateSlot");
+
+  ensureAdminLink(manageMenu);
 
   MANAGE_GROUPS.forEach((group) => {
     if (!manageMenu) return;
@@ -608,7 +672,9 @@ function syncKnownActions() {
     updateSlot.appendChild(updateButton);
   }
 
-  const visibleManageActions = MANAGE_ACTION_IDS
+  // 넓은 화면에서는 플랫폼 관리가 왼쪽 메뉴에 따로 있으므로, 이 메뉴에는 채널 항목만 센다.
+  const wide = window.matchMedia(WIDE_SCREEN).matches;
+  const visibleManageActions = (wide ? CHANNEL_ACTION_IDS : MANAGE_ACTION_IDS)
     .map((id) => document.getElementById(id))
     .filter(isActionVisible);
 
@@ -624,7 +690,9 @@ function syncManageBadge() {
   if (!badge) return;
 
   let count = 0;
+  const wide = window.matchMedia(WIDE_SCREEN).matches;
   MANAGE_BADGE_IDS.forEach((id) => {
+    if (wide && id === "adminPendingBadge") return;
     const item = document.getElementById(id);
     if (!item || item.classList.contains("hidden")) return;
     const value = Number.parseInt(item.textContent, 10);
@@ -751,6 +819,18 @@ window.addEventListener("hnsite:profile-updated", (event) => {
 
 window.addEventListener("hnsite:channel-updated", (event) => {
   updateTopbarChannel(event.detail?.channel || null);
+});
+
+// 처리하지 않은 신청 수가 바뀌면 '플랫폼 관리' 옆 숫자를 새로 그린다.
+window.addEventListener("hnsite:admin-pending", () => {
+  if (!nav) return;
+  renderPlatformLink();
+  scheduleSync();
+});
+
+// 화면 폭이 넓은 쪽과 좁은 쪽을 오가면 관리 메뉴에 보일 항목이 달라진다.
+window.matchMedia(WIDE_SCREEN).addEventListener?.("change", () => {
+  if (nav) scheduleSync();
 });
 
 // 승인을 받으면 곧바로 사용설명서가 보이게 한다.

@@ -49,7 +49,7 @@ export const LIMITS = {
 // 요금제 화면에 보이는 값. 유료 월 요금(원). 연 결제 할인은 없다.
 export const PRICE = { free: 0, paid: 30000 };
 
-// 유료 신청은 planRequests/{채널 id} 문서 하나로 쌓인다. 개발자가 등급 관리 화면에서 승인하면 지워진다.
+// 유료 신청은 planRequests/{채널 id} 문서 하나로 쌓인다. 개발자가 플랫폼 관리 화면에서 승인하면 지워진다.
 export const REQUEST_COLLECTION = "planRequests";
 
 export const moneyText = (won) => (won === 0 ? "0원" : `${won.toLocaleString("ko-KR")}원`);
