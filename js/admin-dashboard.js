@@ -129,7 +129,7 @@ async function openDashboard() {
   const modal = ensureModal();
   modal.classList.remove("hidden");
   document.body.classList.add("modal-open");
-  document.getElementById("dashboardStats").innerHTML = '<div class="muted">불러오는 중...</div>';
+  document.getElementById("dashboardStats").innerHTML = '<div class="muted hn-wait-inline">불러오는 중...</div>';
   try { await loadDashboard(); }
   catch (error) { console.error(error); document.getElementById("dashboardStats").innerHTML = `<div class="message">${escapeHtml(firebaseErrorMessage(error, "채널 현황을 불러오지 못했습니다."))}</div>`; }
 }

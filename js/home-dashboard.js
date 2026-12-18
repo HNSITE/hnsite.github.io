@@ -70,7 +70,7 @@ function watchMatch({ user, profile, context, match, rank }) {
 
   const draw = () => {
     if (data.state === undefined || data.matches === undefined || data.roster === undefined) {
-      match.replaceChildren(h("p", { class: "muted" }, "경기 정보를 불러오는 중입니다…"));
+      match.replaceChildren(h("p", { class: "muted hn-wait-inline" }, "경기 정보를 불러오는 중입니다…"));
       return;
     }
     const active = data.matches.find((m) => m.id === data.state.activeMatchId && m.status === "active");
@@ -141,7 +141,7 @@ function watchMatch({ user, profile, context, match, rank }) {
     } else {
       match.replaceChildren(
         ...head,
-        h("p", { class: "muted" }, data.teams ? `${teams.length}팀이 경기 중입니다.` : "팀을 불러오는 중입니다…"),
+        h("p", { class: data.teams ? "muted" : "muted hn-wait-inline" }, data.teams ? `${teams.length}팀이 경기 중입니다.` : "팀을 불러오는 중입니다…"),
         h("a", { class: "home-main", href: "./kill.html#/teams" }, "팀 보기"),
         manager ? h("a", { class: "home-link", href: "./kill.html#/operate" }, "경기 운영 ›") : "");
     }
@@ -173,7 +173,7 @@ function watchMatch({ user, profile, context, match, rank }) {
 async function loadBingo({ user, context, root }) {
   const channel = ["channels", context.channelId];
   const rooms = collection(db, ...channel, "bingoRooms");
-  root.replaceChildren(h("h2", {}, "내 빙고방"), h("p", { class: "muted" }, "불러오는 중입니다…"));
+  root.replaceChildren(h("h2", {}, "내 빙고방"), h("p", { class: "muted hn-wait-inline" }, "불러오는 중입니다…"));
 
   try {
     const [owned, invited] = await Promise.all([
