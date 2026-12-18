@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#7d65ce" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>요금제 | HNSITE</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <link rel="stylesheet" href="./assets/design.css" />
+  <link rel="stylesheet" href="./assets/dark.css" />
+  <link rel="stylesheet" href="./assets/desktop.css" />
+  <link rel="stylesheet" href="./assets/pricing.css" />
+</head>
+<body class="app-page">
+  <script src="./js/theme.js"></script>
+  <header class="topbar app-topbar">
+    <a class="topbar-brand" href="./app.html">HNSITE</a>
+    <nav class="topbar-user" aria-label="사용자 메뉴">
+      <span id="currentChannelName" class="channel-badge"></span>
+      <span id="userEmail" class="topbar-email"></span>
+      <span id="roleBadge" class="badge"></span>
+      <button id="logoutButton" class="secondary compact-button" type="button">로그아웃</button>
+    </nav>
+  </header>
+
+  <main class="main-menu-wrap pricing-wrap">
+    <section id="loadingPanel" class="panel loading-card"><h2>요금제를 불러오고 있습니다...</h2></section>
+
+    <div id="pricingContent" class="hidden">
+      <header class="page-head">
+        <div><h1>요금제</h1></div>
+      </header>
+
+      <div id="pricingCards" class="pr-cards"></div>
+
+      <section id="pricingCompare" class="panel pr-compare" aria-label="요금제 비교"></section>
+    </div>
+  </main>
+
+  <script type="module" src="./js/pricing.js"></script>
+  <script type="module" src="./js/update-modal.js"></script>
+  <script type="module" src="./js/network-status.js"></script>
+  <script type="module" src="./js/pwa.js"></script>
+  <script type="module" src="./js/profile-tools.js"></script>
+</body>
+</html>

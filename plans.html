@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#7d65ce" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>등급 관리 | HNSITE</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <link rel="stylesheet" href="./assets/design.css" />
+  <link rel="stylesheet" href="./assets/dark.css" />
+  <link rel="stylesheet" href="./assets/desktop.css" />
+  <link rel="stylesheet" href="./assets/plans.css" />
+</head>
+<body class="app-page">
+  <script src="./js/theme.js"></script>
+  <header class="topbar app-topbar">
+    <a class="topbar-brand" href="./channels.html">HNSITE</a>
+    <nav class="topbar-user" aria-label="사용자 메뉴">
+      <span id="userEmail" class="topbar-email"></span>
+      <span id="roleBadge" class="badge"></span>
+      <button id="logoutButton" class="secondary compact-button" type="button">로그아웃</button>
+    </nav>
+  </header>
+
+  <main class="main-menu-wrap plans-wrap">
+    <section id="loadingPanel" class="panel loading-card"><h2>등급 정보를 불러오고 있습니다...</h2></section>
+
+    <div id="plansContent" class="hidden">
+      <header class="page-head">
+        <div><h1>등급 관리</h1></div>
+        <div id="plansSummary" class="plans-summary" role="group" aria-label="등급별 채널 수"></div>
+      </header>
+
+      <section id="plansRequests" class="panel plans-requests hidden" aria-label="유료 신청"></section>
+
+      <div class="plans-layout">
+        <section class="panel plans-main">
+          <div class="plans-toolbar">
+            <input id="plansSearch" type="search" placeholder="채널 이름 검색" aria-label="채널 이름 검색" autocomplete="off" />
+            <button id="plansRefresh" class="secondary compact-button" type="button">새로고침</button>
+          </div>
+          <div class="plans-scroll">
+            <table class="plans-table">
+              <thead>
+                <tr><th>채널</th><th>소유자</th><th>기능</th><th>등급</th><th>만료일</th><th>남은 기간</th><th></th></tr>
+              </thead>
+              <tbody id="plansRows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside id="plansCompare" class="panel plans-side" aria-label="무료와 유료 비교"></aside>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./js/plans.js"></script>
+  <script type="module" src="./js/network-status.js"></script>
+  <script type="module" src="./js/pwa.js"></script>
+  <script type="module" src="./js/profile-tools.js"></script>
+</body>
+</html>
