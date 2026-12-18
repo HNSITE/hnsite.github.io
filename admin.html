@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#7d65ce" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>플랫폼 관리 | HNSITE</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <link rel="stylesheet" href="./assets/design.css" />
+  <link rel="stylesheet" href="./assets/dark.css" />
+  <link rel="stylesheet" href="./assets/desktop.css" />
+  <link rel="stylesheet" href="./assets/admin.css" />
+</head>
+<body class="app-page admin-page">
+  <script src="./js/theme.js"></script>
+  <header class="topbar app-topbar">
+    <a class="topbar-brand" href="./channels.html">HNSITE</a>
+    <nav class="topbar-user" aria-label="사용자 메뉴">
+      <div id="admNav" class="adm-nav k-nav" role="group" aria-label="플랫폼 관리"></div>
+      <span id="userEmail" class="topbar-email"></span>
+      <span id="roleBadge" class="badge"></span>
+      <button id="logoutButton" class="secondary compact-button" type="button">로그아웃</button>
+    </nav>
+  </header>
+
+  <main class="adm">
+    <section id="loadingPanel" class="panel loading-card"><h2>불러오는 중...</h2></section>
+
+    <div id="admContent" class="hidden">
+      <header class="adm-head">
+        <h1 id="admTitle"></h1>
+        <div id="admTabs" class="adm-tabs" role="group" aria-label="플랫폼 관리"></div>
+      </header>
+      <div id="admBody"></div>
+    </div>
+  </main>
+
+  <div id="admToasts" class="adm-toasts" aria-live="polite"></div>
+
+  <script type="module" src="./js/admin.js"></script>
+  <script type="module" src="./js/network-status.js"></script>
+  <script type="module" src="./js/pwa.js"></script>
+  <script type="module" src="./js/profile-tools.js"></script>
+</body>
+</html>
