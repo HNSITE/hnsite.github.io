@@ -183,18 +183,41 @@ export function autoAssign({ mode, candidates, order, groups = [], teams = [], i
   fill();
   if (!balance) return { teams: result, errors, classes, moved };
 
-  // 티어 균형: 같은 자리끼리만 맞바꿔 팀 목표 합계의 편차를 줄인다.
+  // 티어 균형: 먼저 같은 자리끼리만 맞바꿔 팀 목표 합계의 차이를 줄이고,
+  // 그래도 차이가 남으면 다른 자리끼리도 맞바꿔 더 줄인다. 고정·묶음 인원은 움직이지 않는다.
   const cost = () => {
     const sums = result.map((team) => team.slots.reduce((sum, pid) => sum + (pid ? num(info[pid]?.goal) : 0), 0));
     const sizes = result.map((team) => team.slots.filter(Boolean).length);
     const full = sums.filter((_, i) => sizes[i] === size);
     const pool = full.length > 1 ? full : sums;
+    if (!pool.length) return 0;
     const mean = pool.reduce((a, b) => a + b, 0) / (pool.length || 1);
-    return pool.reduce((sum, value) => sum + (value - mean) ** 2, 0);
+    const spread = Math.max(...pool) - Math.min(...pool);
+    return spread * 1e7 + pool.reduce((sum, value) => sum + (value - mean) ** 2, 0);
   };
   const swappable = positions.map((list, s) => ({ s, list })).filter((item) => item.list.length > 1);
+  const movable = positions.flatMap((list, s) => list.map((t) => ({ t, s })));
+  const polish = (start) => {
+    let current = start;
+    for (let pass = 0; pass < 30; pass += 1) {
+      let improved = false;
+      for (let i = 0; i < movable.length; i += 1) {
+        for (let j = i + 1; j < movable.length; j += 1) {
+          const a = movable[i];
+          const b = movable[j];
+          if (a.t === b.t) continue;
+          [result[a.t].slots[a.s], result[b.t].slots[b.s]] = [result[b.t].slots[b.s], result[a.t].slots[a.s]];
+          const next = cost();
+          if (next < current - 1e-9) { current = next; improved = true; }
+          else [result[a.t].slots[a.s], result[b.t].slots[b.s]] = [result[b.t].slots[b.s], result[a.t].slots[a.s]];
+        }
+      }
+      if (!improved) break;
+    }
+    return current;
+  };
   let best = null;
-  for (let restart = 0; restart < 6; restart += 1) {
+  for (let restart = 0; restart < 8; restart += 1) {
     if (restart) fill();
     let current = cost();
     for (let step = 0; step < 600 && swappable.length; step += 1) {
@@ -207,6 +230,7 @@ export function autoAssign({ mode, candidates, order, groups = [], teams = [], i
       if (next <= current) current = next;
       else [result[a].slots[s], result[b].slots[s]] = [result[b].slots[s], result[a].slots[s]];
     }
+    current = polish(current);
     if (!best || current < best.cost) best = { cost: current, slots: result.map((team) => [...team.slots]) };
   }
   if (best) best.slots.forEach((slots, t) => { result[t].slots = slots; });
