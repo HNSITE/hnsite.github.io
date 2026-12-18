@@ -315,7 +315,7 @@ body[data-feature="kill"] .k-hero.k-idle{flex-direction:column;align-items:cente
   .dashboard-export-actions{grid-area:export;flex-direction:column;align-content:start;margin:20px 24px 24px 0;padding:16px;border-radius:16px;background:var(--d-soft)}
   .dashboard-export-actions::before{content:"엑셀로 내려받기";color:var(--d-text);font-size:14px;font-weight:800}
   .dashboard-export-actions button{width:100%;margin:0}
-  .dashboard-recent-grid{grid-area:recent;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  .dashboard-recent-grid{grid-area:recent;grid-template-columns:minmax(0,1fr)}
   .dashboard-log-list span,.dashboard-log-list small{font-size:11px}
   .dashboard-log-list strong{font-size:12px}
 
