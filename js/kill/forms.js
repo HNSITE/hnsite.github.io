@@ -39,8 +39,11 @@ export function rulesForm(rules, onChange, { locked = false } = {}) {
         h("div", { class: "k-field" }, h("span", {}, "경기 방식"),
           h("div", { class: "k-seg" }, Object.entries(MODE_LABEL).map(([id, label]) =>
             button(label, () => set("mode", id, true), rules.mode === id ? "on" : "", { disabled: locked })))),
-        h("div", { class: "k-form-grid" },
-          field("목표 퍼센트 (%)", h("input", {
+        h("div", { class: "k-field" }, h("span", {}, "승부 방식"),
+          h("div", { class: "k-seg" }, [[false, "목표 달성"], [true, "점수만 비교"]].map(([value, label]) =>
+            button(label, () => set("scoreOnly", value, true), Boolean(rules.scoreOnly) === value ? "on" : "")))),
+        h("div", { class: "k-form-grid" }, ...[
+          rules.scoreOnly ? null : field("목표 퍼센트 (%)", h("input", {
             type: "number", min: "0.01", step: "0.01", value: rules.goalPct / 100, "data-keep": "rule-pct",
             onchange: (e) => {
               const value = Math.round(Number(e.target.value) * 100);
@@ -48,9 +51,10 @@ export function rulesForm(rules, onChange, { locked = false } = {}) {
               else set("goalPct", value);
             }
           }), "팀 기준 점수의 몇 %를 목표로 할지"),
-          count("팀 최소 기준 점수", "minBase", "티어 합이 이보다 낮으면 모자란 만큼 시작 점수"),
+          rules.scoreOnly ? null : count("팀 최소 기준 점수", "minBase", "티어 합이 이보다 낮으면 모자란 만큼 시작 점수"),
           count("치킨 점수 · 배틀로얄", "chickenBR"),
-          count("치킨 점수 · 사녹", "chickenSN")),
+          count("치킨 점수 · 사녹", "chickenSN")
+        ].filter(Boolean)),
         toggle("봇킬 차감 사용", "botOn", "라운드마다 인정 횟수를 넘는 봇킬만 차감"),
         rules.botOn ? h("div", { class: "k-form-grid" }, count("라운드당 인정 봇킬", "botFree"), count("초과 1킬당 차감", "botCost")) : null
       ].filter(Boolean)),
@@ -80,8 +84,9 @@ export function rulesForm(rules, onChange, { locked = false } = {}) {
 export function ruleList(rules, extra = []) {
   const facts = [
     ["경기 방식", MODE_LABEL[rules.mode]],
-    ["목표", `기준 점수의 ${rules.goalPct / 100}%`],
-    ["팀 최소 기준", `${rules.minBase}점`],
+    ...(rules.scoreOnly
+      ? [["승부 방식", "점수만 비교"]]
+      : [["목표", `기준 점수의 ${rules.goalPct / 100}%`], ["팀 최소 기준", `${rules.minBase}점`]]),
     ["치킨", `배틀로얄 ${rules.chickenBR}점 · 사녹 ${rules.chickenSN}점`],
     ["봇킬", rules.botOn ? `라운드당 ${rules.botFree}킬 인정, 초과 −${rules.botCost}` : "차감 없음"],
     ["로테이션", rules.rotation.map((group) => GROUP_SHORT[group]).join(" → ")],
@@ -93,8 +98,7 @@ export function ruleList(rules, extra = []) {
 export function rulesSummary(rules) {
   return [
     MODE_LABEL[rules.mode],
-    `목표 ${rules.goalPct / 100}%`,
-    `최소 ${rules.minBase}점`,
+    ...(rules.scoreOnly ? ["점수만 비교"] : [`목표 ${rules.goalPct / 100}%`, `최소 ${rules.minBase}점`]),
     `치킨 배${rules.chickenBR}/사${rules.chickenSN}`,
     rules.botOn ? `봇 ${rules.botFree}킬 인정·초과 −${rules.botCost}` : "봇 차감 없음",
     rules.rotation.map((g) => GROUP_SHORT[g]).join(""),

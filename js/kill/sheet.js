@@ -480,7 +480,7 @@ export function sheetView(app, root, { matchId, teamId }) {
         h("th", { rowspan: "2" }, "#"),
         h("th", { rowspan: "2", class: "sticky-map" }, "맵"),
         players.map((player, i) => h("th", { colspan: "3", class: `player slot${i % 2}` },
-          player ? [h("b", {}, player.name), h("small", {}, `${player.tierName} · 목표 ${player.goal} · 사망 −${player.death}`)] : h("small", {}, "빈 자리"))),
+          player ? [h("b", {}, player.name), h("small", {}, `${player.tierName} · ${rules().scoreOnly ? "" : `목표 ${player.goal} · `}사망 −${player.death}`)] : h("small", {}, "빈 자리"))),
         h("th", { rowspan: "2" }, "치킨"),
         h("th", { rowspan: "2" }, "봇킬"),
         h("th", { rowspan: "2" }, "점수"),

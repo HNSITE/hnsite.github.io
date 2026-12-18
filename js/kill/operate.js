@@ -126,8 +126,8 @@ export function operateView(app, root) {
         const id = chosen[i];
         if (!id) return h("p", { class: "k-slot empty" }, h("i", {}, i + 1), "왼쪽에서 선수를 고르세요");
         return h("div", { class: "k-slot" }, h("i", {}, i + 1), h("b", {}, person(id).name),
-          tierOf(id) ? h("small", {}, `목표 ${tierOf(id).goal} · 사망 −${tierOf(id).death}`)
-            : h("span", {}, ["goal", "death"].map((key) => h("input", { type: "number", min: "0", placeholder: key === "goal" ? "목표" : "사망", "aria-label": key === "goal" ? "목표 점수" : "사망 감점", value: manual[id]?.[key] ?? person(id)[key] ?? "",
+          tierOf(id) ? h("small", {}, `${match.rules.scoreOnly ? "" : `목표 ${tierOf(id).goal} · `}사망 −${tierOf(id).death}`)
+            : h("span", {}, (match.rules.scoreOnly ? ["death"] : ["goal", "death"]).map((key) => h("input", { type: "number", min: "0", placeholder: key === "goal" ? "목표" : "사망", "aria-label": key === "goal" ? "목표 점수" : "사망 감점", value: manual[id]?.[key] ?? person(id)[key] ?? "",
               onchange: (e) => { manual[id] = { ...manual[id], [key]: parseCount(e.target.value) }; } }))));
       }));
     };

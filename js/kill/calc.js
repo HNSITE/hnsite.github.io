@@ -11,6 +11,7 @@ export const MAX_NUMBER = 999999;
 
 export const DEFAULT_RULES = {
   mode: "squad",
+  scoreOnly: false, // true면 목표 없이 점수가 높은 팀이 이긴다(회차 단위)
   goalPct: 10000, // 100.00% (소수 둘째 자리까지 정수로 저장)
   minBase: 0,
   chickenBR: 0,
@@ -152,6 +153,8 @@ export function computeStats(rounds, players, rotation) {
 
 export function teamBase(players, rules) {
   const goalSum = players.reduce((sum, player) => sum + (player ? num(player.goal) : 0), 0);
+  // 점수만 비교하는 회차: 티어 합(팀 균형용)만 남기고 기준·목표는 두지 않는다.
+  if (rules.scoreOnly) return { goalSum, base: 0, extra: 0, target: 0 };
   const base = Math.max(goalSum, num(rules.minBase));
   const extra = Math.max(0, num(rules.minBase) - goalSum);
   const target = Math.ceil((base * num(rules.goalPct)) / 10000);

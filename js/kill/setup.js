@@ -320,7 +320,7 @@ export function setupView(app, root, { matchId }) {
         const after = teamBase(snapshotPlayers(next.teams[t], people), d.rules);
         return h("div", {}, h("small", {}, "바꾼 뒤"), h("b", {}, d.teams[t].name),
           h("span", {}, next.teams[t].slots.filter(Boolean).map((pid) => people[pid].name).join(" · ")),
-          h("em", {}, `목표 ${before.target} → ${after.target}`));
+          h("em", {}, d.rules.scoreOnly ? `티어 합 ${before.goalSum} → ${after.goalSum}` : `목표 ${before.target} → ${after.target}`));
       }));
     };
     first.addEventListener("change", update);
@@ -468,7 +468,8 @@ export function setupView(app, root, { matchId }) {
       h("header", {}, h("i", {}, i + 1), h("b", { title: name }, name)),
       h("ul", {}, team.slots.filter(Boolean).map((pid) => h("li", {},
         h("i", { class: tierClass(people[pid]) }, tierMark(people[pid])), h("span", {}, people[pid].name)))),
-      h("dl", {}, [["합계", base.goalSum], ["기준", base.base], ["보정", base.extra ? `+${base.extra}` : "0"], ["목표", base.base > 0 ? base.target : "없음"]]
+      h("dl", {}, (d.rules.scoreOnly ? [["티어 합", base.goalSum]]
+        : [["합계", base.goalSum], ["기준", base.base], ["보정", base.extra ? `+${base.extra}` : "0"], ["목표", base.base > 0 ? base.target : "없음"]])
         .map(([label, value]) => h("div", {}, h("dt", {}, label), h("dd", {}, value)))));
   }));
 
@@ -502,7 +503,7 @@ export function setupView(app, root, { matchId }) {
     const rules = d.rules;
     const maps = app.settings.maps.filter((m) => m.active !== false || d.maps.some((x) => x.id === m.id));
     const chips = [
-      MODE_LABEL[rules.mode], `목표 ${rules.goalPct / 100}%`, `치킨 ${rules.chickenBR} · ${rules.chickenSN}점`,
+      MODE_LABEL[rules.mode], rules.scoreOnly ? "점수만 비교" : `목표 ${rules.goalPct / 100}%`, `치킨 ${rules.chickenBR} · ${rules.chickenSN}점`,
       rules.botOn ? `봇킬 ${rules.botFree}킬 인정` : "봇킬 차감 없음",
       `로테이션 ${rules.rotation.map((group) => GROUP_SHORT[group]).join(" → ")}`, `맵 ${d.maps.length}개`
     ];
@@ -614,7 +615,7 @@ export function setupView(app, root, { matchId }) {
     return h("section", { class: "panel k-untiered" },
       h("h4", {}, `티어가 없는 ${untiered.length}명`),
       h("div", { class: "k-untiered-list" }, untiered.map((pid) => h("div", {},
-        h("b", {}, people[pid].name), assign(pid), point(pid, "goal", "목표"), point(pid, "death", "사망")))));
+        h("b", {}, people[pid].name), assign(pid), d.rules.scoreOnly ? null : point(pid, "goal", "목표"), point(pid, "death", "사망")))));
   }
 
   function boardPanel(people, spots) {
