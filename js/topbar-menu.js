@@ -1,6 +1,8 @@
 const nav = document.querySelector(".topbar-user");
 const header = nav?.closest(".app-topbar");
 
+const MANUAL_URL = "https://claude.ai/artifact/7XF9ELye7fJ79UqkZszeDs";
+
 const MANAGE_ACTION_IDS = [
   "globalChannelManagementButton",
   "openCreateChannelButton",
@@ -151,6 +153,18 @@ function ensureShell() {
     updateSlot.id = "topbarUpdateSlot";
     updateSlot.className = "topbar-update-slot";
     nav.appendChild(updateSlot);
+  }
+
+  const manualSlot = document.getElementById("topbarUpdateSlot");
+  if (manualSlot && !document.getElementById("manualLink")) {
+    const manualLink = document.createElement("a");
+    manualLink.id = "manualLink";
+    manualLink.className = "manual-link";
+    manualLink.href = MANUAL_URL;
+    manualLink.target = "_blank";
+    manualLink.rel = "noopener noreferrer";
+    manualLink.textContent = "사용설명서";
+    manualSlot.insertBefore(manualLink, manualSlot.firstChild);
   }
 
   if (!document.getElementById("topbarManageWrap")) {
