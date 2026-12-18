@@ -29,6 +29,8 @@ export function initHomeDashboard({ user, profile, context }) {
 
   const killOn = resolvedFeatureAccess(context, "kill") !== "none";
   const bingoOn = resolvedFeatureAccess(context, "bingo") !== "none";
+  // 빙고방은 소유자·관리자(쓰기 권한)만 만들 수 있으므로 일반 사용자에게는 만들기 버튼을 보이지 않는다.
+  const canCreateBingo = bingoOn && isChannelManager(context) && resolvedFeatureAccess(context, "bingo") === "write";
   const match = h("section", { class: "home-card home-match" });
   const bingo = h("section", { class: "home-card home-bingo" });
   const rank = h("section", { class: "home-card home-rank hidden" });
@@ -42,12 +44,12 @@ export function initHomeDashboard({ user, profile, context }) {
   const subtitle = document.getElementById("homeSubtitle");
   if (subtitle) subtitle.textContent = `${today} · ${context.channel?.name || "HNSITE"}`;
   document.getElementById("homeActions")?.replaceChildren(...[
-    bingoOn ? h("a", { class: "page-button", href: "./bingo.html#create" }, "＋ 새 빙고방") : null,
+    canCreateBingo ? h("a", { class: "page-button", href: "./bingo.html#create" }, "＋ 새 빙고방") : null,
     killOn && isChannelManager(context) ? h("a", { class: "page-button primary", href: "./kill.html#/home" }, "킬내기 관리") : null
   ].filter(Boolean));
 
   if (killOn) watchMatch({ user, profile, context, match, rank });
-  if (bingoOn) loadBingo({ user, context, root: bingo });
+  if (bingoOn) loadBingo({ user, context, root: bingo, canCreate: canCreateBingo });
 }
 
 const RANK_LIMIT = 12;
@@ -167,7 +169,7 @@ function watchMatch({ user, profile, context, match, rank }) {
 
 /* ---------- 내 빙고방 ---------- */
 
-async function loadBingo({ user, context, root }) {
+async function loadBingo({ user, context, root, canCreate }) {
   const channel = ["channels", context.channelId];
   const rooms = collection(db, ...channel, "bingoRooms");
   root.replaceChildren(h("h2", {}, "내 빙고방"), h("p", { class: "muted hn-wait-inline" }, "불러오는 중입니다…"));
@@ -187,7 +189,7 @@ async function loadBingo({ user, context, root }) {
         h("div", { class: "home-idle" },
           h("span", { class: "empty-art", "aria-hidden": "true" }, Array.from({ length: 9 }, () => h("i", {}))),
           h("b", {}, "참여 중인 빙고방이 없습니다"),
-          h("a", { class: "page-button primary", href: "./bingo.html#create" }, "빙고방 만들기")));
+          canCreate ? h("a", { class: "page-button primary", href: "./bingo.html#create" }, "빙고방 만들기") : null));
       return;
     }
 
