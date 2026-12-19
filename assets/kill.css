@@ -456,6 +456,10 @@ body[data-feature="kill"] .k-points input[type="number"]{width:84px;flex:0 0 84p
   .k-steps button span,.k-steps button{font-size:12px}
 }
 @media (max-width:640px){
+  /* 회차 준비 아래 줄: 글자는 위 한 줄, 삭제·시작 버튼은 아래 한 줄 */
+  .k-foot.k-setup-foot{flex-wrap:wrap}
+  .k-foot.k-setup-foot>.k-grow{order:-1;flex:1 1 100%;min-width:0}
+  .k-foot.k-setup-foot>.k-btn.primary{flex:1 1 0}
   body[data-feature="kill"] .kill-wrap{padding:8px 8px 60px}
   body[data-feature="kill"] .panel{padding:12px}
   .k-item{grid-template-columns:1fr;gap:2px}
