@@ -11,6 +11,8 @@ const clear = params.get("bg") === "clear";
 // 방송용(배경 없음) 주소는, 주소에 적지 않은 화면 모양을 사이트에서 고른 대로 보여 준다. 시청자 주소는 가로 그대로다.
 const followLayout = clear && !params.get("layout");
 const limit = Number(params.get("top")) || 0;
+// 방송인별 주소: 주소 끝의 pid가 가리키는 선수의 팀을 팀정보에 보여 준다.
+const pidParam = params.get("pid") || "";
 document.body.classList.toggle("clear", clear);
 document.body.classList.toggle("narrow", params.get("layout") === "narrow");
 
@@ -98,7 +100,10 @@ function draw() {
   const all = rankTeams(teams, match.rules);
   const ranked = all.slice(0, limit || undefined);
   const showRank = board.showRank !== false;
-  const showTeam = board.showTeam === true;
+  // 방송인 목록(예전 주소는 한 명만 저장). 주소에 방송인이 있으면 그 사람, 없으면 방송인이 딱 한 명일 때만 그 사람의 팀을 보여 준다.
+  const streamers = Array.isArray(board.streamers) ? board.streamers : board.teamPid ? [board.teamPid] : [];
+  const target = board.showTeam !== true ? "" : pidParam ? (streamers.includes(pidParam) ? pidParam : "") : (streamers.length === 1 ? streamers[0] : "");
+  const showTeam = Boolean(target);
   const parts = [];
   if (showRank) {
     // 목표가 없는 팀(기준 점수 0)은 목표 표시 없이 점수만 보여 준다.
@@ -127,7 +132,7 @@ function draw() {
     parts.push(h("header", {}, h("span", { class: `state ${ended ? "end" : ""}` }, ended ? "최종" : "LIVE"), h("h1", {}, title), note ? h("span", { class: "note" }, note) : null), table);
   }
   if (showTeam) {
-    const mine = board.teamPid ? all.find(({ team }) => team.players.some((player) => player?.pid === board.teamPid)) : null;
+    const mine = all.find(({ team }) => team.players.some((player) => player?.pid === target));
     parts.push(mine ? teamCard(mine) : h("section", { class: "mine none" }, h("span", {}, "팀 없음")));
   }
   host.replaceChildren(...parts);

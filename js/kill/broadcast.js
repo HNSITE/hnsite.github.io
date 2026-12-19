@@ -20,14 +20,28 @@ const toggle = (label, key, current, turnOn = null) => h("div", { class: "k-boar
     button("켜짐", () => { if (!current) (turnOn || (() => run(() => store.setPublicBoard({ [key]: true }), `${label}: 켜짐`)))(); }, current ? "on" : "", { "aria-pressed": String(current) }),
     button("꺼짐", () => { if (current) run(() => store.setPublicBoard({ [key]: false }), `${label}: 꺼짐`); }, current ? "" : "on", { "aria-pressed": String(!current) })));
 
-// 팀정보를 보여 줄 방송인. 켜는 순간 비어 있으면 내 계정에 연결된 선수로 채운다.
-function streamerPick(app) {
-  const people = Object.entries(app.roster || {}).filter(([, person]) => person?.active !== false)
+// 팀정보를 보여 줄 방송인 목록. 예전에는 한 명(teamPid)만 저장해서, 목록이 없으면 그 한 명을 목록으로 본다.
+export const streamersOf = (doc) => (Array.isArray(doc.streamers) ? doc.streamers : doc.teamPid ? [doc.teamPid] : []);
+
+// 방송인은 여러 명을 넣을 수 있다. 사람마다 줄이 생기고, 그 줄의 OBS 주소로 열면 그 사람의 팀이 나온다.
+function streamerPanel(app) {
+  const list = streamersOf(app.publicDoc);
+  const save = (next, text) => run(() => store.setPublicBoard({ streamers: next }), text);
+  const nameOf = (pid) => app.roster?.[pid]?.name || "없는 선수";
+  const url = (pid) => app.boardUrl(`&bg=clear&pid=${encodeURIComponent(pid)}`);
+  const free = Object.entries(app.roster || {}).filter(([pid, person]) => person?.active !== false && !list.includes(pid))
     .sort((a, b) => String(a[1].name).localeCompare(String(b[1].name), "ko"));
-  const pick = h("select", { "aria-label": "방송인", onchange: (event) => run(() => store.setPublicBoard({ teamPid: event.target.value }), "방송인을 바꿨습니다.") },
-    h("option", { value: "" }, "선택 안 함"), people.map(([pid, person]) => h("option", { value: pid }, person.name)));
-  pick.value = app.publicDoc.teamPid || "";
-  return h("div", { class: "k-board-choice" }, h("span", {}, "방송인"), pick);
+  const add = h("select", { "aria-label": "방송인 추가", onchange: (event) => { if (event.target.value) save([...list, event.target.value], "방송인을 추가했습니다."); } },
+    h("option", { value: "" }, "방송인 추가"), free.map(([pid, person]) => h("option", { value: pid }, person.name)));
+  add.value = "";
+  return h("div", { class: "k-board-streamers" },
+    h("span", {}, "방송인"),
+    list.map((pid) => h("div", { class: "k-streamer" },
+      h("b", {}, nameOf(pid)),
+      button("OBS 주소 복사", () => copyAddress(url(pid)), "small"),
+      button("열어 보기", () => window.open(url(pid), "_blank", "noopener"), "ghost small"),
+      button("빼기", () => save(list.filter((item) => item !== pid), "방송인을 뺐습니다."), "ghost small"))),
+    free.length ? add : null);
 }
 
 export async function copyAddress(url) {
@@ -50,8 +64,8 @@ export function boardPanel(app) {
   const on = Boolean(app.publicDoc.enabled);
   const showRank = app.publicDoc.showRank !== false;
   const showTeam = app.publicDoc.showTeam === true;
-  // 팀정보를 켜는 순간, 방송인이 비어 있으면 내 선수로 채운다.
-  const teamOn = () => run(() => store.setPublicBoard({ showTeam: true, ...(!app.publicDoc.teamPid && app.myPid?.() ? { teamPid: app.myPid() } : {}) }), "팀정보: 켜짐");
+  // 팀정보를 켜는 순간, 방송인이 하나도 없으면 내 계정에 연결된 선수를 넣는다.
+  const teamOn = () => run(() => store.setPublicBoard({ showTeam: true, ...(!streamersOf(app.publicDoc).length && app.myPid?.() ? { streamers: [app.myPid()] } : {}) }), "팀정보: 켜짐");
   const switcher = h("div", { class: "k-seg", role: "group", "aria-label": "방송 화면 켜기" },
     button("켜짐", () => { if (!on) turn(true); }, on ? "on" : "", { "aria-pressed": String(on) }),
     button("꺼짐", () => { if (on) turn(false); }, on ? "" : "on", { "aria-pressed": String(!on) }));
@@ -61,7 +75,7 @@ export function boardPanel(app) {
       choice("화면 모양", LAYOUTS, app.publicDoc.layout || "wide", "layout"),
       toggle("실시간순위", "showRank", showRank),
       toggle("팀정보", "showTeam", showTeam, teamOn),
-      showTeam ? streamerPick(app) : null,
+      showTeam ? streamerPanel(app) : null,
       h("div", { class: "k-board-actions" },
         button("OBS 주소 복사", () => copyAddress(app.boardUrl()), "small"),
         button("시청자 주소 복사", () => copyAddress(app.boardUrl("")), "ghost small"),
