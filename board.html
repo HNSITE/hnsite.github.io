@@ -73,10 +73,6 @@
     .mine-foot { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin-top: .3rem; padding-top: .35rem; border-top: 1px solid rgba(255, 255, 255, .14); font-size: 1.05rem; font-weight: 700; line-height: 1.3; color: #cbc4e4; }
     .mine-foot b { font-weight: 900; }
     #board > ol { margin-bottom: 1rem; }
-    /* OBS(배경 없음)에서는 팀정보 칸을 화면 맨 아래에 붙인다. 순위가 길면 그 바로 아래로 밀린다. */
-    body.clear #board { display: flex; flex-direction: column; min-height: calc(100vh - 4rem); }
-    body.clear .mine { margin-top: auto; }
-    body.clear.narrow #board { min-height: calc(100vh - 2rem); }
     .move { font-size: 1.1rem; font-style: normal; white-space: nowrap; }
     .move.up { color: #7ee2b0; }
     .move.down { color: #ff9db0; }
