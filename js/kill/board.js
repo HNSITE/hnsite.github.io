@@ -67,13 +67,13 @@ function teamCard(item) {
     const minus = (Number(own.x) || 0) * (Number(player.death) || 0);
     return { name: player.name, kill, deal, minus, total: kill + deal - minus };
   }).filter(Boolean);
-  // 선수 점수 합 + 아래 항목들 = 팀 점수가 되도록 점수에 들어가는 항목을 모두 적는다.
+  // 선수 점수 합 + 아래 항목들 = 팀 점수가 되도록 점수에 들어가는 항목을 모두 적는다. 치킨은 0회여도 항상 적는다.
   const extras = [
-    score.extra ? ["최소 보정", plus(score.extra), "pos"] : null,
-    score.chickens ? ["🍗 치킨", plus(score.chickenPoints), score.chickenPoints < 0 ? "neg" : "pos"] : null,
-    score.bonus ? ["가점", plus(score.bonus), "pos"] : null,
-    score.penalty ? ["패널티", `−${score.penalty}`, "neg"] : null,
-    score.botPenalty ? ["봇", `−${score.botPenalty}`, "neg"] : null
+    score.extra ? ["시작 점수", `${plus(score.extra)}점`, "pos"] : null,
+    [`🍗 치킨 ${score.chickens}회`, `${score.chickenPoints > 0 ? "+" : ""}${score.chickenPoints}점`, score.chickenPoints > 0 ? "pos" : ""],
+    score.bonus ? ["가점", `${plus(score.bonus)}점`, "pos"] : null,
+    score.penalty ? ["패널티", `−${score.penalty}점`, "neg"] : null,
+    score.botPenalty ? ["봇킬 감점", `−${score.botPenalty}점`, "neg"] : null
   ].filter(Boolean);
   return h("section", { class: `mine ${out ? "out" : ""} ${!out && rank && rank <= 3 && score.score > 0 ? `r${rank}` : ""}` },
     h("div", { class: "mine-head" },
@@ -81,8 +81,8 @@ function teamCard(item) {
       h("b", {}, h("span", {}, team.name), done ? h("em", {}, "🎯 달성") : null),
       score.open
         ? h("span", { class: "main" }, score.score, h("small", {}, "점"))
-        : h("span", { class: "main goal" }, h("span", { class: "pct" }, `${score.pct.toFixed(2)}%`), h("small", {}, `${score.score} / ${score.target}점`))),
-    h("div", { class: "mine-cols" }, ["선수", "킬", "딜", "감점", "점수"].map((label) => h("span", {}, label))),
+        : h("span", { class: "main goal" }, h("span", { class: "pct" }, h("small", {}, "달성률"), `${score.pct.toFixed(2)}%`), h("small", {}, `${score.score}점 / 목표 ${score.target}점`))),
+    h("div", { class: "mine-cols" }, ["선수", "킬 점수", "딜 점수", "사망 감점", "합계"].map((label) => h("span", {}, label))),
     members.map((m) => h("div", { class: "mine-row" },
       h("span", { class: "nm" }, m.name), h("span", {}, m.kill), h("span", {}, m.deal),
       h("span", { class: m.minus ? "neg" : "" }, cut(m.minus)), h("b", {}, m.total))),
@@ -115,9 +115,9 @@ function draw() {
         mark: done ? h("em", {}, "🎯 달성") : null,
         sub: team.players.filter(Boolean).map((p) => p.name).join(" · "),
         bar: score.open ? null : h("div", { class: "bar", role: "img", "aria-label": `목표의 ${Math.round(width)}%` }, h("i", { style: `width:${width}%` })),
-        note: score.chickens ? `🍗 ${score.chickens}` : "",
+        note: score.chickens ? `🍗 ${score.chickens}회` : "",
         // 목표가 있는 팀은 달성률(%)이 순위 기준이라 크게, 점수와 목표는 그 아래에 적는다. 목표가 없는 팀은 점수만 보여 준다.
-        value: score.open ? [score.score, h("small", {}, "점")] : [h("span", { class: "pct" }, `${score.pct.toFixed(2)}%`), h("small", {}, `${score.score} / ${score.target}점`)],
+        value: score.open ? [score.score, h("small", {}, "점")] : [h("span", { class: "pct" }, `${score.pct.toFixed(2)}%`), h("small", {}, `${score.score}점 / 목표 ${score.target}점`)],
         goal: !score.open,
         lead: score.score > 0
       }, `${team.state === "surrendered" ? "out" : ""} ${done ? "done" : ""}`);
