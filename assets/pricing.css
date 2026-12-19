@@ -14,11 +14,11 @@ body[data-theme="dark"] .pricing-wrap{
   --pr-rec-bg:#2b2350;--pr-rec:#c4b2ff;
 }
 
-/* 카드 두 장 */
-.pr-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch;margin-bottom:20px}
-.pr-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;padding:28px;border:1px solid var(--d-line-strong);border-radius:20px;background:var(--d-card);color:var(--d-text)}
+/* 카드 세 장 */
+.pr-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch;margin-bottom:20px}
+.pr-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;padding:26px;border:1px solid var(--d-line-strong);border-radius:20px;background:var(--d-card);color:var(--d-text)}
 .pr-card.paid{border-color:var(--d-primary);box-shadow:0 8px 28px rgba(125,101,206,.14)}
-.pr-card.mine{border-width:2px;padding:27px}
+.pr-card.mine{border-width:2px;padding:25px}
 .pr-card header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px}
 .pr-card h2{margin:0;font-size:26px;font-weight:800;line-height:1.2;color:var(--d-text)}
 .pr-price{display:flex;align-items:baseline;gap:6px;margin:18px 0 20px;padding-bottom:20px;border-bottom:1px solid var(--d-line)}
@@ -49,14 +49,16 @@ body[data-theme="dark"] .pricing-wrap{
 .pr-table{width:100%;min-width:0;border-collapse:collapse;font-size:15px;color:var(--d-text)}
 .pr-table th,.pr-table td{padding:13px 14px;border-bottom:1px solid var(--d-line);text-align:left}
 .pr-table thead th{padding-top:18px;border-bottom:2px solid var(--d-line);color:var(--d-muted);font-size:14px;font-weight:800}
-.pr-table td:nth-child(n+2),.pr-table thead th:nth-child(n+2){width:22%;text-align:center}
+.pr-table td:nth-child(n+2),.pr-table thead th:nth-child(n+2){width:20%;text-align:center}
 .pr-table tr.group th{padding-top:22px;padding-bottom:8px;border-bottom:2px solid var(--d-line);color:var(--d-deep);font-size:14px;font-weight:800}
 .pr-table tbody tr:not(.group) td:first-child{font-weight:600}
 .pr-table td.cur,.pr-table th.cur{background:var(--d-soft);color:var(--d-deep);font-weight:800}
 .pr-table tr.group th{background:transparent}
 
-@media (max-width:760px){
+@media (max-width:900px){
   .pr-cards{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
   .pr-compare{padding:4px 12px 12px}
   .pr-table th,.pr-table td{padding:11px 8px;font-size:14px}
 }

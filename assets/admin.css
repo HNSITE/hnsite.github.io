@@ -3,6 +3,7 @@
 
 .adm{
   --g-free-bg:#eceaf2;--g-free:#4b4660;
+  --g-lite-bg:#dcf2f5;--g-lite:#0d6173;
   --g-beta-bg:#e4efff;--g-beta:#1d4f9a;
   --g-trial-bg:#fff0d0;--g-trial:#7a4d00;
   --g-active-bg:#e2f4ea;--g-active:#12704a;
@@ -11,6 +12,7 @@
 }
 body[data-theme="dark"] .adm{
   --g-free-bg:#2a2638;--g-free:#c9c4dc;
+  --g-lite-bg:#113640;--g-lite:#7fd8ea;
   --g-beta-bg:#17304f;--g-beta:#9cc4ff;
   --g-trial-bg:#3d2f10;--g-trial:#ffd27a;
   --g-active-bg:#14382a;--g-active:#6ee7a8;
@@ -94,6 +96,7 @@ body[data-theme="dark"] .adm{
 /* 등급 이름표와 작은 표시 */
 .adm-g{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:800;white-space:nowrap}
 .adm-g.free{background:var(--g-free-bg);color:var(--g-free)}
+.adm-g.lite{background:var(--g-lite-bg);color:var(--g-lite)}
 .adm-g.beta{background:var(--g-beta-bg);color:var(--g-beta)}
 .adm-g.trial{background:var(--g-trial-bg);color:var(--g-trial)}
 .adm-g.active{background:var(--g-active-bg);color:var(--g-active)}
@@ -139,6 +142,7 @@ body[data-theme="dark"] .adm{
 .adm .adm-seg button:disabled{cursor:default}
 .adm .adm-seg button[aria-pressed="true"]{background:var(--d-primary);color:#fff}
 .adm .adm-seg button.free[aria-pressed="true"]{background:var(--g-free-bg);color:var(--g-free);box-shadow:inset 0 0 0 1px var(--g-free)}
+.adm .adm-seg button.lite[aria-pressed="true"]{background:var(--g-lite-bg);color:var(--g-lite);box-shadow:inset 0 0 0 1px var(--g-lite)}
 .adm .adm-seg button.beta[aria-pressed="true"]{background:var(--g-beta-bg);color:var(--g-beta);box-shadow:inset 0 0 0 1px var(--g-beta)}
 .adm .adm-seg button.trial[aria-pressed="true"]{background:var(--g-trial-bg);color:var(--g-trial);box-shadow:inset 0 0 0 1px var(--g-trial)}
 .adm .adm-seg button.active[aria-pressed="true"]{background:var(--g-active-bg);color:var(--g-active);box-shadow:inset 0 0 0 1px var(--g-active)}
