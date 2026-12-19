@@ -9,7 +9,7 @@ import { askText, button, dateText, download, h, liveView, modal, rankTable, run
 import { rowDeleteButton } from "./round-actions.js";
 import { unlockLabel } from "../plan.js";
 
-// 3만원보다 낮은 등급은 끝난 회차 중 최근 몇 개만 보인다. 나머지는 지우지 않고 가리기만 한다.
+// 프로보다 낮은 등급은 끝난 회차 중 최근 몇 개만 보인다. 나머지는 지우지 않고 가리기만 한다.
 function visibleMatches(app) {
   const max = app.plan.limits.historyMatches;
   if (!Number.isFinite(max)) return app.matches;
