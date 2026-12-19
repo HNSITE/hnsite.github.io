@@ -586,15 +586,10 @@ body[data-feature="kill"] .k-rule-sec .k-form-grid input[type="number"]{max-widt
   .k-more>summary{display:none}
   .k-more .k-toolbar{margin:0}
   .k-pick{top:16px}
-  /* 팀 한 줄에 선수가 나란히: 번호 · 팀 이름 · 자리 · 점수 */
-  .k-team-grid{grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:6px}
-  .k-team-grid.squad{grid-template-columns:minmax(0,1fr)}
-  .k-team-card{display:grid;grid-template-columns:22px minmax(72px,.7fr) repeat(var(--size),minmax(0,1fr)) 42px;align-items:center;gap:6px;padding:5px 8px}
-  .k-team-card header{display:contents}
-  .k-team-card header i,.k-team-card header i.dup{display:block;grid-column:1;grid-row:1}
-  body[data-feature="kill"] .k-team-card .k-team-title{grid-column:2;grid-row:1}
-  .k-team-card>.k-slot{grid-row:1}
-  .k-team-card header b,body[data-feature="kill"] .k-team-card header .k-btn{grid-column:-2;grid-row:1;justify-self:end;margin:0}
+  /* 팀은 세로로 짧은 카드: 위에 번호 · 팀 이름 · 묶기 · 점수, 아래로 선수 */
+  .k-team-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+  .k-team-card{gap:4px;padding:6px 8px}
+  .k-team-card header{height:24px}
 }
 @media (min-width:1024px) and (max-width:1599px){
   .k-rule-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -914,18 +909,12 @@ body[data-feature="kill"] .k-team-card header .k-btn.k-tie.on{border-color:var(-
 .k-link-list{display:grid;gap:10px}
 .k-link-list small{display:block;color:var(--k-muted)}
 @media (min-width:1024px){
-  .k-team-card{grid-template-columns:22px minmax(72px,.7fr) repeat(var(--size),minmax(0,1fr)) 30px 42px}
-  body[data-feature="kill"] .k-team-card header .k-btn.k-tie{grid-column:-3;padding:0}
   .k-untiered-list{grid-template-columns:repeat(auto-fill,minmax(420px,1fr))}
 }
 @media (max-width:600px){
   .k-untiered-list{grid-template-columns:minmax(0,1fr)}
   .k-untiered-list>div{grid-template-columns:repeat(2,minmax(0,1fr))}
   body[data-feature="kill"] .k-untiered-list .k-point input{width:100%;flex:1 1 auto;min-width:0}
-}
-@media (min-width:1024px){
-  .k-view.k-setup .k-team-grid{grid-template-columns:repeat(auto-fill,minmax(min(560px,100%),1fr))}
-  .k-view.k-setup .k-team-grid.squad{grid-template-columns:minmax(0,1fr)}
 }
 .k-name.nolink{border:1px dashed var(--k-line);opacity:.75}
 .k-name.nolink small{color:var(--k-bad);font-size:11px;font-weight:700}
