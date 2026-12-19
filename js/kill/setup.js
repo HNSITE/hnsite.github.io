@@ -19,6 +19,7 @@ export function setupView(app, root, { matchId }) {
   let picked = null; // 옮기려고 고른 참가자
   let target = null; // 사람을 넣으려고 고른 빈 자리
   let rulesOpen = false;
+  let offOpen = false; // 명단 맨 아래 "불참" 줄을 펼쳤는지
   let prefilled = false;
 
   const size = () => TEAM_SIZE[d.rules.mode];
@@ -583,6 +584,17 @@ export function setupView(app, root, { matchId }) {
       return screen.redraw();
     };
 
+    // 티어 줄에는 참가하는 사람만 둔다. 참가 안 하는 사람은 맨 아래 "불참" 줄에 접어 두고, 검색할 때만 함께 찾는다.
+    const searching = Boolean(query);
+    const offRows = rows.map((row) => ({ ...row, view: row.all.filter((p) => !chosen.has(p.pid)) })).filter((row) => row.view.length);
+    const offCount = offRows.reduce((sum, row) => sum + row.view.length, 0);
+    const showOff = !searching && offCount > 0;
+    const offUnfolded = showOff && (offOpen || !chosen.size); // 참가자가 없을 때는 처음부터 펼쳐 둔다
+    const onRows = rows.map((row) => ({ ...row, view: searching ? row.list : row.list.filter((p) => chosen.has(p.pid)) })).filter((row) => row.view.length);
+    const tierCard = (row, view, count, extra = "") => h("section", { class: `k-column ${row.cls} ${extra}`.trim() },
+      h("header", {}, h("b", {}, row.label), h("span", { class: "k-chip" }, count), extra ? null : h("small", {}, row.note)),
+      h("div", { class: "k-names" }, view.map(chip)));
+
     // 티어 화면과 같은 모양: 티어마다 한 줄 카드, 왼쪽에 티어 이름, 오른쪽에 이름이 가로로 펼쳐진다.
     return h("div", { class: "k-pool" },
       h("section", { class: "panel k-pool-bar" },
@@ -603,9 +615,13 @@ export function setupView(app, root, { matchId }) {
           h("b", {}, `참가할 수 없는 ${blocked.length}명`),
           h("small", {}, "채널 사용자 계정이 연결되어 있지 않습니다."),
           h("div", { class: "k-chips" }, blocked.map((pid) => button(`${people[pid].name} ✕`, () => remove(pid), "ghost small")))) : null),
-      h("div", { class: "k-columns" }, rows.filter((row) => row.list.length).map((row) => h("section", { class: `k-column ${row.cls}` },
-        h("header", {}, h("b", {}, row.label), h("span", { class: "k-chip" }, `${row.all.filter((p) => chosen.has(p.pid)).length}/${row.all.length}`), h("small", {}, row.note)),
-        h("div", { class: "k-names" }, row.list.map(chip))))),
+      h("div", { class: "k-columns" },
+        onRows.map((row) => tierCard(row, row.view, `${row.all.filter((p) => chosen.has(p.pid)).length}/${row.all.length}`)),
+        showOff && chosen.size ? h("button", {
+          type: "button", class: "k-off-bar", "aria-expanded": String(offUnfolded),
+          onclick: () => { offOpen = !offOpen; screen.redraw(); }
+        }, h("b", {}, `불참 ${offCount}명`), h("span", {}, offUnfolded ? "▴" : "▾")) : null,
+        offUnfolded ? offRows.map((row) => tierCard(row, row.view, `${row.view.length}명`, "k-off-col")) : null),
       app.members && !shown.length ? h("p", { class: "k-empty" }, "승인된 채널 사용자가 없습니다.") : null,
       query && shown.length && !shown.some(matches) ? h("p", { class: "k-empty" }, "채널 사용자 중에 없는 이름입니다.") : null);
   }
