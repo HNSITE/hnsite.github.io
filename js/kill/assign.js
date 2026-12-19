@@ -84,6 +84,35 @@ export function fillRemaining({ mode, candidates, order, groups = [], teams = []
   };
 }
 
+// 자리별 뽑기: slot번 자리(0부터)만 채운다.
+// 아직 팀에 없는 사람을 티어 순으로 세워 두고, 앞 자리(비어 있는) 몫만큼 건너뛴 다음 빈 자리 수만큼 뽑아 무작위 팀에 앉힌다.
+// 그래서 1번 자리는 가장 높은 티어, 2번 자리는 그다음 티어가 들어가고, 순서를 바꿔 눌러도 자리 몫이 어긋나지 않는다.
+// 빈 자리가 하나도 없으면 그 자리 사람들끼리 팀을 다시 섞는다. 고정한 자리는 그대로 둔다.
+// order = 티어 순으로 세운 참가자(orderBySkill). 반환 kind: "draw" 새로 앉힘 · "shuffle" 다시 섞음 · "none" 할 일 없음
+export function drawSlot({ slot, candidates, order, teams, random = Math.random }) {
+  const next = teams.map((team) => ({ slots: [...team.slots], pins: [...team.pins] }));
+  const empty = next.map((team, t) => (team.slots[slot] ? -1 : t)).filter((t) => t >= 0);
+  const chosen = new Set(candidates);
+  const seated = new Set(next.flatMap((team) => team.slots.filter(Boolean)));
+  const waiting = order.filter((pid) => chosen.has(pid) && !seated.has(pid));
+  const reserve = next.reduce((sum, team) => sum + team.slots.slice(0, slot).filter((pid) => !pid).length, 0);
+  const picked = waiting.slice(reserve, reserve + empty.length);
+  if (picked.length) {
+    const spots = shuffled(empty, random).slice(0, picked.length);
+    shuffled(picked, random).forEach((pid, i) => {
+      next[spots[i]].slots[slot] = pid;
+      next[spots[i]].pins[slot] = false;
+    });
+    return { teams: next, kind: "draw", count: picked.length };
+  }
+  if (empty.length) return { teams: next, kind: "none", count: 0 };
+  const movable = next.map((team, t) => (team.pins[slot] ? -1 : t)).filter((t) => t >= 0);
+  if (movable.length < 2) return { teams: next, kind: "none", count: 0 };
+  const people = shuffled(movable.map((t) => next[t].slots[slot]), random);
+  movable.forEach((t, i) => { next[t].slots[slot] = people[i]; });
+  return { teams: next, kind: "shuffle", count: movable.length };
+}
+
 /**
  * @returns {{teams: Array<{slots: (string|null)[], pins: boolean[]}>, errors: string[], classes: string[][]}}
  */

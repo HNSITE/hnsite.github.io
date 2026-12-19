@@ -3,7 +3,7 @@
 
 import * as store from "./store.js";
 import { GROUP_SHORT, MODE_LABEL, TEAM_SIZE, autoTeamName, newId, normalizeName, num, parseCount, teamBase } from "./calc.js";
-import { autoAssign, fillRemaining, orderBySkill, seededRandom, spreadOf } from "./assign.js";
+import { autoAssign, drawSlot, fillRemaining, orderBySkill, seededRandom, spreadOf } from "./assign.js";
 import { ruleList, rulesForm } from "./forms.js";
 import { canPlay, channelPlayers, ensureEntries, linkModal, linkNotice, linkable, ownPoints } from "./players.js";
 import { askText, button, dateText, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
@@ -410,6 +410,21 @@ export function setupView(app, root, { matchId }) {
     return change();
   }
 
+  // 자리별 뽑기: s번 자리만 채운다. 이미 다 찬 자리는 다시 섞는다.
+  async function drawAt(s) {
+    const people = info();
+    const candidates = playable().filter((pid) => people[pid]);
+    if (!candidates.length) return toast("참가자를 먼저 골라 주세요.", "error");
+    if (d.teams.length && d.teams.every((team) => team.slots[s])
+      && !await showConfirm(`${s + 1}번 자리를 다시 뽑습니다.`, { confirmText: "다시 뽑기" })) return undefined;
+    const result = drawSlot({ slot: s, candidates, order: orderBySkill(candidates, people, tiers(), Math.random), teams: d.teams });
+    if (result.kind === "none") return toast("뽑을 사람이 없습니다.", "error");
+    d.teams.forEach((team, t) => { team.slots = result.teams[t].slots; team.pins = result.teams[t].pins; });
+    picked = null;
+    target = null;
+    return commit();
+  }
+
   async function rename(teamId) {
     const before = d.teams.find((t) => t.id === teamId);
     const name = await askText("팀 이름", "비워 두면 자동으로 정해집니다.", { required: false, value: before.custom ? before.name : "" });
@@ -526,7 +541,7 @@ export function setupView(app, root, { matchId }) {
         rulesForm(d.rules, (key) => { if (key === "mode") { fitSlots(); ensureTeams(); commit(); } else change(); })) : null);
   }
 
-  // 왼쪽: 채널 사용자 전체. 누르면 참가·제외.
+  // 아래쪽: 채널 사용자 전체. 누르면 참가·제외.
   function poolPanel(people, spots) {
     const players = channelPlayers(app);
     const chosen = new Set(d.candidates);
@@ -534,7 +549,7 @@ export function setupView(app, root, { matchId }) {
     const query = normalizeName(search);
     const namesOf = (p) => [p.name, p.account, ...p.prev];
     const matches = (p) => !query || namesOf(p).some((n) => normalizeName(n).includes(query));
-    const rows = [...tiers().map((t, i) => ({ id: t.id, label: t.name, cls: `k-t${i % 6}` })), { id: null, label: "미배정", cls: "k-tn" }]
+    const rows = [...tiers().map((t, i) => ({ id: t.id, label: t.name, cls: `c${i % 6}`, note: `목표 ${num(t.goal)} · 사망 −${num(t.death)}` })), { id: null, label: "미배정", cls: "cn", note: "개별 점수" }]
       .map((row) => {
         const all = shown.filter((p) => (tiers().some((t) => t.id === p.tier) ? p.tier : null) === row.id);
         return { ...row, all, list: all.filter(matches) };
@@ -568,27 +583,29 @@ export function setupView(app, root, { matchId }) {
       return screen.redraw();
     };
 
-    return h("section", { class: "panel k-pool" },
-      h("div", { class: "k-pool-head" }, h("b", {}, `참가 ${chosen.size}명`), h("small", {}, `채널 사용자 ${players.length}명`)),
-      h("input", { type: "search", class: "k-find", placeholder: "이름 검색 후 Enter", "aria-label": "채널 사용자 검색", value: search, "data-keep": "find",
-        oninput: (e) => { search = e.target.value; screen.redraw(); }, onkeydown: enter }),
-      h("div", { class: "k-pool-actions" },
-        button("지난 회차 참가자", () => include(lastPlayers()), "ghost small", { disabled: !last.length, title: "지난 회차에 뛴 사람을 모두 참가로 넣습니다" }),
-        button("붙여넣기", paste, "ghost small"),
-        button("모두 빼기", async () => {
-          if (!await showConfirm("참가자를 모두 빼고 팀을 비웁니다.", { confirmText: "모두 빼기" })) return;
-          clearAll();
-          commit();
-        }, "ghost small", { disabled: !chosen.size })),
-      app.members ? linkNotice(app, () => screen.redraw()) : h("p", { class: "k-empty hn-wait-inline" }, "채널 사용자를 불러오는 중입니다…"),
-      blocked.length ? h("div", { class: "k-notice bad k-blocked" },
-        h("b", {}, `참가할 수 없는 ${blocked.length}명`),
-        h("small", {}, "채널 사용자 계정이 연결되어 있지 않습니다."),
-        h("div", { class: "k-chips" }, blocked.map((pid) => button(`${people[pid].name} ✕`, () => remove(pid), "ghost small")))) : null,
-      h("div", { class: "k-tier-rows" }, rows.filter((row) => row.list.length).map((row) => h("div", { class: "k-tier-row" },
-        h("div", { class: "k-tier-label" }, h("b", { class: row.cls }, row.label),
-          h("small", {}, `${row.all.filter((p) => chosen.has(p.pid)).length}/${row.all.length}`)),
-        h("div", { class: "k-tier-names" }, row.list.map(chip))))),
+    // 티어 화면과 같은 모양: 티어마다 한 줄 카드, 왼쪽에 티어 이름, 오른쪽에 이름이 가로로 펼쳐진다.
+    return h("div", { class: "k-pool" },
+      h("section", { class: "panel k-pool-bar" },
+        h("div", { class: "k-pool-line" },
+          h("div", { class: "k-pool-head" }, h("b", {}, `참가 ${chosen.size}명`), h("small", {}, `채널 사용자 ${players.length}명`)),
+          h("input", { type: "search", class: "k-find", placeholder: "이름 검색 후 Enter", "aria-label": "채널 사용자 검색", value: search, "data-keep": "find",
+            oninput: (e) => { search = e.target.value; screen.redraw(); }, onkeydown: enter }),
+          h("div", { class: "k-pool-actions" },
+            button("지난 회차 참가자", () => include(lastPlayers()), "ghost small", { disabled: !last.length, title: "지난 회차에 뛴 사람을 모두 참가로 넣습니다" }),
+            button("붙여넣기", paste, "ghost small"),
+            button("모두 빼기", async () => {
+              if (!await showConfirm("참가자를 모두 빼고 팀을 비웁니다.", { confirmText: "모두 빼기" })) return;
+              clearAll();
+              commit();
+            }, "ghost small", { disabled: !chosen.size }))),
+        app.members ? linkNotice(app, () => screen.redraw()) : h("p", { class: "k-empty hn-wait-inline" }, "채널 사용자를 불러오는 중입니다…"),
+        blocked.length ? h("div", { class: "k-notice bad k-blocked" },
+          h("b", {}, `참가할 수 없는 ${blocked.length}명`),
+          h("small", {}, "채널 사용자 계정이 연결되어 있지 않습니다."),
+          h("div", { class: "k-chips" }, blocked.map((pid) => button(`${people[pid].name} ✕`, () => remove(pid), "ghost small")))) : null),
+      h("div", { class: "k-columns" }, rows.filter((row) => row.list.length).map((row) => h("section", { class: `k-column ${row.cls}` },
+        h("header", {}, h("b", {}, row.label), h("span", { class: "k-chip" }, `${row.all.filter((p) => chosen.has(p.pid)).length}/${row.all.length}`), h("small", {}, row.note)),
+        h("div", { class: "k-names" }, row.list.map(chip))))),
       app.members && !shown.length ? h("p", { class: "k-empty" }, "승인된 채널 사용자가 없습니다.") : null,
       query && shown.length && !shown.some(matches) ? h("p", { class: "k-empty" }, "채널 사용자 중에 없는 이름입니다.") : null);
   }
@@ -713,6 +730,15 @@ export function setupView(app, root, { matchId }) {
         // 잠긴 기능도 눌러 볼 수 있다. 누르면 유료 채널 기능이라고만 알려 준다.
         lock(app.plan.limits.balance, "⚖ 티어 균형으로 팀 짜기", () => autoFill(true), "primary", { disabled: playable().length < 2 }),
         button("남은 사람만 채우기", fillLeft, "ghost", { disabled: !waiting.length })),
+      // 자리마다 따로 뽑는다. 1번 자리는 높은 티어, 그다음 자리는 그 아래 티어. 숫자는 채워진 팀 수.
+      size() > 1 ? h("div", { class: "k-draw" },
+        h("b", {}, "자리별 뽑기"),
+        Array.from({ length: size() }, (_, s) => {
+          const filled = d.teams.filter((team) => team.slots[s]).length;
+          const done = d.teams.length > 0 && filled === d.teams.length;
+          return button([`${s + 1}번 자리 ${done ? "다시 뽑기" : "뽑기"}`, h("small", {}, `${filled}/${d.teams.length}`)], () => drawAt(s),
+            done ? "ghost" : "primary", { disabled: playable().length < 1 });
+        })) : null,
       h("div", { class: "k-board-tools" },
         button("🎲 완전 랜덤", () => autoFill(false), app.plan.limits.balance ? "ghost small" : "primary small"),
         lock(app.plan.limits.auction, "💰 경매 교체", auction, "ghost small"),
@@ -775,7 +801,7 @@ export function setupView(app, root, { matchId }) {
     d.teams.forEach((team, t) => team.slots.forEach((pid, s) => { if (pid) spots.set(pid, { t, s }); }));
     return [
       headPanel(),
-      h("div", { class: "k-builder" }, poolPanel(people, spots), boardPanel(people, spots)),
+      h("div", { class: "k-builder" }, boardPanel(people, spots), poolPanel(people, spots)),
       footer(people)
     ];
   }
