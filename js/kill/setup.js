@@ -6,7 +6,7 @@ import { GROUP_SHORT, MODE_LABEL, TEAM_SIZE, autoTeamName, newId, normalizeName,
 import { autoAssign, drawSlot, fillRemaining, orderBySkill, seededRandom, spreadOf } from "./assign.js";
 import { ruleList, rulesForm } from "./forms.js";
 import { canPlay, channelPlayers, ensureEntries, linkModal, linkNotice, linkable, ownPoints } from "./players.js";
-import { askText, button, dateText, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
+import { askText, button, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
 import { PAID_ONLY, fullText, isFull, overText } from "../plan.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -248,7 +248,7 @@ export function setupView(app, root, { matchId }) {
     });
   }
 
-  /* ---------- 자동 편성·경매 ---------- */
+  /* ---------- 자동 편성 ---------- */
 
   const playable = () => d.candidates.filter((pid) => canPlay(app, pid));
 
@@ -286,115 +286,6 @@ export function setupView(app, root, { matchId }) {
         { label: "다시 뽑기", kind: "ghost", run: () => { d.seed += 1; setTimeout(() => autoFill(balance, relax), 0); return true; } },
         { label: "이대로 확정", run: () => { apply(); return true; } }
       ]
-    });
-  }
-
-  function auction() {
-    const people = info();
-    const placed = d.teams.flatMap((team, t) => team.slots.map((pid, s) => (pid ? { pid, t, s } : null)).filter(Boolean));
-    if (new Set(placed.map((x) => x.t)).size < 2) return toast("두 팀 이상에 선수가 배정되어 있어야 합니다.", "error");
-    const select = () => h("select", {}, placed.map((x) => h("option", { value: x.pid }, `${d.teams[x.t].name} ${x.s + 1}번 · ${people[x.pid].name} (${people[x.pid].tierName})`)));
-    const first = select();
-    const second = select();
-    second.value = placed.find((x) => x.t !== placed[0].t).pid;
-    const payer = h("select", {});
-    const amount = h("input", { type: "number", min: "1", step: "1", inputmode: "numeric", placeholder: "합의한 금액 (원)" });
-    const memo = h("input", { maxlength: "100", placeholder: "메모 (선택)" });
-    const preview = h("div", { class: "k-swap-after" });
-    const swapped = () => {
-      const a = where(first.value);
-      const b = where(second.value);
-      if (!a || !b || a.t === b.t) return null;
-      const teams = clone(d.teams);
-      teams[a.t].slots[a.s] = second.value;
-      teams[b.t].slots[b.s] = first.value;
-      return { a, b, teams };
-    };
-    const update = () => {
-      const next = swapped();
-      if (!next) { preview.textContent = "서로 다른 팀의 두 사람을 골라 주세요."; payer.replaceChildren(); return; }
-      const previous = payer.value;
-      payer.replaceChildren(...[next.a.t, next.b.t].map((t) => h("option", { value: d.teams[t].id }, `${d.teams[t].name}이(가) 지급`)));
-      if ([...payer.options].some((o) => o.value === previous)) payer.value = previous;
-      preview.replaceChildren(...[next.a.t, next.b.t].map((t) => {
-        const before = teamBase(snapshotPlayers(d.teams[t], people), d.rules);
-        const after = teamBase(snapshotPlayers(next.teams[t], people), d.rules);
-        return h("div", {}, h("small", {}, "바꾼 뒤"), h("b", {}, d.teams[t].name),
-          h("span", {}, next.teams[t].slots.filter(Boolean).map((pid) => people[pid].name).join(" · ")),
-          h("em", {}, d.rules.scoreOnly ? `티어 합 ${before.goalSum} → ${after.goalSum}` : `목표 ${before.target} → ${after.target}`));
-      }));
-    };
-    first.addEventListener("change", update);
-    second.addEventListener("change", update);
-    update();
-    modal({
-      title: "경매 교체", wide: true,
-      body: [h("div", { class: "k-swap" }, field("선수 1", first), h("span", { "aria-hidden": "true" }, "⇄"), field("선수 2", second)),
-        preview,
-        h("div", { class: "k-two-pane even" }, field("지급하는 팀", payer), field("금액 (원)", amount)),
-        field("메모", memo)],
-      actions: [{ label: "교체 확정", run: async () => {
-        const next = swapped();
-        const value = parseCount(amount.value);
-        if (!next) return false;
-        if (!value) { toast("금액을 1원 이상 정수로 입력해 주세요.", "error"); return false; }
-        for (const spot of [next.a, next.b]) {
-          if (d.teams[spot.t].pins[spot.s]) { toast("고정을 먼저 풀어 주세요.", "error"); return false; }
-        }
-        for (const group of d.groups) {
-          if (group.members.includes(first.value) !== group.members.includes(second.value)) { toast("묶음이 갈라집니다. 묶음을 먼저 해제해 주세요.", "error"); return false; }
-        }
-        const receiver = d.teams[next.a.t].id === payer.value ? d.teams[next.b.t] : d.teams[next.a.t];
-        const payerTeam = d.teams.find((t) => t.id === payer.value);
-        if (!await showConfirm(`${payerTeam.name} → ${receiver.name}\n${value.toLocaleString("ko-KR")}원\n${people[first.value].name} ↔ ${people[second.value].name}`, { title: "이대로 교체할까요?" })) return false;
-        const side = (pid, spot) => ({ pid, name: people[pid].name, teamId: d.teams[spot.t].id, teamName: d.teams[spot.t].name, slot: spot.s });
-        const record = { a: side(first.value, next.a), b: side(second.value, next.b), payer: payerTeam.name, receiver: receiver.name, amount: value, memo: memo.value.trim() };
-        await chain;
-        const teams = next.teams;
-        const before = d.teams;
-        d.teams = teams;
-        renameAuto(people);
-        const rev = await run(() => store.confirmSwap(matchId, d.teams, record, d.rev), "교체했습니다.");
-        if (!rev) { d.teams = before; return false; }
-        d.rev = rev;
-        screen.redraw();
-        return true;
-      } }]
-    });
-  }
-
-  async function auctionHistory() {
-    const records = await run(() => store.listAuctions(matchId));
-    if (!records) return;
-    const list = records === true ? [] : records;
-    const done = list.filter((r) => r.status === "done");
-    const close = modal({
-      title: "경매 내역", wide: true,
-      sub: list.length ? `교체 ${done.length}건 · 합계 ${done.reduce((sum, r) => sum + r.amount, 0).toLocaleString("ko-KR")}원` : null,
-      body: list.length ? list.map((r) => h("div", { class: `k-deal ${r.status === "cancelled" ? "off" : ""}` },
-        h("b", {}, `${r.amount.toLocaleString("ko-KR")}원`),
-        h("div", {},
-          h("span", {}, `${r.a.name} (${r.a.teamName}) ⇄ ${r.b.name} (${r.b.teamName})`),
-          h("small", {}, [`${r.payer} → ${r.receiver} 지급`, r.memo].filter(Boolean).join(" · ")),
-          h("small", {}, `${dateText(r.at)} ${r.byName}${r.status === "cancelled" ? ` · 취소: ${r.cancelReason}` : ""}`)),
-        r.status === "done" ? button("취소", async () => {
-          close();
-          const spotA = where(r.a.pid);
-          const spotB = where(r.b.pid);
-          if (!spotA || !spotB || d.teams[spotA.t].id !== r.b.teamId || spotA.s !== r.b.slot || d.teams[spotB.t].id !== r.a.teamId || spotB.s !== r.a.slot) {
-            return toast("이후에 편성이 바뀌어 자동으로 취소할 수 없습니다.", "error");
-          }
-          const reason = await askText("경매 취소", "취소 사유를 입력해 주세요.");
-          if (reason === null) return;
-          await chain;
-          const before = clone(d.teams);
-          d.teams[spotA.t].slots[spotA.s] = r.b.pid;
-          d.teams[spotB.t].slots[spotB.s] = r.a.pid;
-          renameAuto(info());
-          if (await run(() => store.cancelSwap(matchId, r.id, d.teams, reason, d.rev), "경매를 취소했습니다.")) d.rev += 1;
-          else d.teams = before;
-          screen.redraw();
-        }, "ghost small") : null)) : h("p", { class: "k-empty" }, "내역이 없습니다.")
     });
   }
 
@@ -757,8 +648,6 @@ export function setupView(app, root, { matchId }) {
         })) : null,
       h("div", { class: "k-board-tools" },
         button("🎲 완전 랜덤", () => autoFill(false), app.plan.limits.balance ? "ghost small" : "primary small"),
-        lock(app.plan.limits.auction, "💰 경매 교체", auction, "ghost small"),
-        lock(app.plan.limits.auction, "경매 내역", auctionHistory, "ghost small"),
         button("+ 팀", () => {
           if (isFull(d.teams.length, app.plan.limits.teams)) return toast(fullText("팀", "teams", d.teams.length, app.plan, "팀"), "error");
           d.teams.push(emptyTeam()); renameAuto(info()); change();
