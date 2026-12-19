@@ -23,7 +23,6 @@ export const LIMITS = {
     historyMatches: 5,
     logDays: 7,
     balance: false,
-    auction: false,
     bingoText: false,
     bingoImage: false
   },
@@ -36,7 +35,6 @@ export const LIMITS = {
     historyMatches: Infinity,
     logDays: Infinity,
     balance: true,
-    auction: true,
     bingoText: true,
     bingoImage: true
   }
@@ -58,7 +56,6 @@ export const COMPARE = [
   ["팀 수 (한 회차)", (l) => `${l.teams}팀`],
   ["준비 중인 회차", (l) => `${l.drafts}개`],
   ["티어 균형 팀 짜기", (l) => yes(l.balance)],
-  ["경매 교체·내역", (l) => yes(l.auction)],
   ["기록·전적", (l) => (Number.isFinite(l.historyMatches) ? `최근 ${l.historyMatches}회차` : "전체")],
   ["활동 기록", (l) => (Number.isFinite(l.logDays) ? `최근 ${l.logDays}일` : "전체")],
   ["빙고"],
@@ -76,7 +73,7 @@ export function cardLines(kind) {
   if (kind === "free") {
     return [`팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명`, `기록·전적 최근 ${l.historyMatches}회차`, `활동 기록 최근 ${l.logDays}일`, "방송 화면"];
   }
-  return ["무료의 모든 기능 +", `팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명 · 관리자 ${l.admins}명`, "티어 균형 팀 짜기", "경매 교체·내역", "자유 텍스트 빙고 · 빙고 사진", "기록·전적 · 활동 기록 전체"];
+  return ["무료의 모든 기능 +", `팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명 · 관리자 ${l.admins}명`, "티어 균형 팀 짜기", "자유 텍스트 빙고 · 빙고 사진", "기록·전적 · 활동 기록 전체"];
 }
 
 const DAY = 86400000;
