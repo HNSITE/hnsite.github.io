@@ -17,6 +17,7 @@ import {
   isDeveloper,
   loadCurrentChannelContext,
   loadPlatformProfile,
+  platformRoleLabel,
   watchCurrentChannelAccess
 } from "./channel-context.js";
 import { COMPARE, LIMITS, PRICE, REQUEST_COLLECTION, cardLines, moneyText, planInfo, planText } from "./plan.js";
@@ -193,7 +194,7 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("userEmail").textContent = user.email || "";
     document.getElementById("currentChannelName").textContent = context?.channel?.name || "HNSITE";
     const roleBadge = document.getElementById("roleBadge");
-    roleBadge.textContent = context ? displayRole(context) : "개발자";
+    roleBadge.textContent = context ? displayRole(context) : platformRoleLabel(profile);
     roleBadge.dataset.role = isDeveloper(profile) ? "developer" : context?.member?.role;
 
     draw();

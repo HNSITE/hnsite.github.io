@@ -1,11 +1,11 @@
-// 플랫폼 관리(개발자 전용): 채널 · 신청 · 관리자(역할)를 한 화면에서 일하듯 다룬다.
+// 플랫폼 관리(개발자·플랫폼 관리자 전용): 채널 · 신청 · 관리자(역할)를 한 화면에서 일하듯 다룬다.
 // 팝업 없이 표 + 오른쪽 상세 패널로 처리한다. 쓰기 작업은 admin-actions.js에 있다.
 
 import { auth } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 import { Timestamp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
 import { setTopbarContext } from "./topbar-menu.js";
-import { isDeveloper, loadPlatformProfile, setCurrentChannelId } from "./channel-context.js";
+import { PLATFORM_CAN_KEYS, isDeveloper, isTopDeveloper, loadPlatformProfile, platformCan, platformCanList, platformRoleLabel, setCurrentChannelId } from "./channel-context.js";
 import { showConfirm } from "./ui-dialog.js";
 import { openChannelMemberManagement } from "./channel-members.js";
 import { validateChannelName } from "./name-registry.js";
@@ -78,6 +78,9 @@ const askedAt = (item) => item?.createdAt?.toMillis?.() || 0;
 const askedText = (item) => (askedAt(item) ? dayText(askedAt(item)) : "—");
 const personName = (person) => person?.name || person?.email || "이름 없음";
 const byName = (a, b) => String(a.name || a.email || "").localeCompare(String(b.name || b.email || ""), "ko");
+
+// 지금 로그인한 사람이 이 기능을 쓸 수 있는가. 개발자는 전부, 플랫폼 관리자는 개발자가 켜 준 것만.
+const can = (key) => platformCan(state.profile, key);
 
 function addPeriod(baseMs, period) {
   const d = new Date(baseMs);
@@ -371,7 +374,7 @@ function drawChannels() {
   bodyHost.replaceChildren(
     ui.stats,
     h("div", { class: "adm-tools" }, search, ui.grade, ui.urgent, ui.count, ui.busy, h("span", { class: "adm-grow" }), refresh,
-      h("button", { type: "button", class: "adm-btn primary", onclick: () => select("new") }, "채널 생성")),
+      can("create") ? h("button", { type: "button", class: "adm-btn primary", onclick: () => select("new") }, "채널 생성") : null),
     ui.split);
 
   drawStats();
@@ -425,6 +428,7 @@ function forgetDetail(id) {
 /* ---------- 선택 ---------- */
 
 async function select(target, opts = {}) {
+  if (target === "new" && !can("create")) return;
   if (target === state.selected && !opts.force) return;
   if (!await confirmDiscard()) return;
   state.selected = target;
@@ -476,6 +480,8 @@ function drawEditPanel(channel, { approve = false } = {}) {
   let kept = { bingo: initial.bingo, kill: initial.kill };
   let busy = false;
   let approving = false;
+  const editable = can("edit");   // 채널 수정을 쓸 수 없으면 값은 보이지만 고칠 수 없다
+  const mayAsk = can("requests");
 
   const needsDate = () => form.grade !== "free" && form.grade !== "expired";
   const dirty = () => JSON.stringify(form) !== JSON.stringify(initial);
@@ -546,14 +552,14 @@ function drawEditPanel(channel, { approve = false } = {}) {
       h("span", { class: "adm-grow" }),
       approving
         ? h("em", {}, "승인 준비됨")
-        : [h("button", { type: "button", class: "adm-btn sm primary", onclick: applyApprove }, "승인"),
-          h("button", { type: "button", class: "adm-btn sm", onclick: rejectAsk }, "거절")]));
+        : [editable && mayAsk ? h("button", { type: "button", class: "adm-btn sm primary", onclick: applyApprove }, "승인") : null,
+          mayAsk ? h("button", { type: "button", class: "adm-btn sm", onclick: rejectAsk }, "거절") : null]));
   }
   panel.refreshAsk = drawAsk;
 
   function refresh() {
     statusSeg.replaceChildren(...[["active", "활성"], ["suspended", "비활성"]].map(([id, label]) => h("button", {
-      type: "button", "aria-pressed": String(form.status === id), disabled: busy,
+      type: "button", "aria-pressed": String(form.status === id), disabled: busy || !editable,
       onclick: () => {
         if (form.status === id) return;
         if (id === "suspended") {
@@ -573,11 +579,11 @@ function drawEditPanel(channel, { approve = false } = {}) {
     const off = form.status === "suspended";
     bingoBox.checked = form.bingo;
     killBox.checked = form.kill;
-    bingoBox.disabled = off || busy;
-    killBox.disabled = off || busy;
+    bingoBox.disabled = off || busy || !editable;
+    killBox.disabled = off || busy || !editable;
 
     gradeSeg.replaceChildren(...STATUS_LIST.map((id) => h("button", {
-      type: "button", class: id, "aria-pressed": String(form.grade === id), disabled: busy,
+      type: "button", class: id, "aria-pressed": String(form.grade === id), disabled: busy || !editable,
       onclick: () => {
         form.grade = id;
         if (id === "free") form.date = "";
@@ -589,10 +595,10 @@ function drawEditPanel(channel, { approve = false } = {}) {
     }, STATUS_LABEL[id])));
 
     dateInput.value = form.date;
-    dateInput.disabled = !needsDate() || busy;
+    dateInput.disabled = !needsDate() || busy || !editable;
     chips.replaceChildren(
       ...PERIODS.map(([label, period]) => h("button", {
-        type: "button", class: "adm-btn sm", disabled: !needsDate() || busy,
+        type: "button", class: "adm-btn sm", disabled: !needsDate() || busy || !editable,
         onclick: () => {
           const current = inputMs(form.date);
           form.date = dayText(addPeriod(Number.isFinite(current) && current > startOfToday() ? current : startOfToday(), period));
@@ -600,10 +606,10 @@ function drawEditPanel(channel, { approve = false } = {}) {
           refresh();
         }
       }, label)),
-      h("button", { type: "button", class: "adm-btn sm", disabled: !needsDate() || !form.date || busy, onclick: () => { form.date = ""; refresh(); } }, "무기한"));
+      h("button", { type: "button", class: "adm-btn sm", disabled: !needsDate() || !form.date || busy || !editable, onclick: () => { form.date = ""; refresh(); } }, "무기한"));
 
     preview.textContent = [STATUS_LABEL[form.grade], needsDate() ? (form.date ? `${form.date}까지` : "무기한") : ""].filter(Boolean).join(" · ");
-    nameInput.disabled = busy;
+    nameInput.disabled = busy || !editable;
     save.disabled = busy || !dirty();
     save.textContent = busy ? "저장 중..." : "저장";
     drawAsk();
@@ -677,8 +683,8 @@ function drawEditPanel(channel, { approve = false } = {}) {
       field("요약", preview)),
     h("div", { class: "adm-sec foot" },
       message,
-      h("div", { class: "adm-actions" }, save,
-        h("button", { type: "button", class: "adm-btn", onclick: () => openChannelMemberManagement(channel, state.profile) }, "사용자 관리"),
+      h("div", { class: "adm-actions" }, editable ? save : null,
+        editable ? h("button", { type: "button", class: "adm-btn", onclick: () => openChannelMemberManagement(channel, state.profile) }, "사용자 관리") : null,
         enter)));
 
   panel.dirty = dirty;
@@ -854,8 +860,8 @@ function drawRequests() {
           item.requesterName && item.requesterEmail ? h("span", { class: "adm-sub" }, item.requesterEmail) : null),
         h("td", { class: "num" }, askedText(item)),
         h("td", { class: "act" },
-          h("button", { type: "button", class: "adm-btn sm primary", onclick: () => makeFromRequest(item) }, "채널 만들기"),
-          h("button", { type: "button", class: "adm-btn sm", onclick: () => rejectCreation(item) }, "거절")));
+          can("requests") && can("create") ? h("button", { type: "button", class: "adm-btn sm primary", onclick: () => makeFromRequest(item) }, "채널 만들기") : null,
+          can("requests") ? h("button", { type: "button", class: "adm-btn sm", onclick: () => rejectCreation(item) }, "거절") : null));
     }
     const channel = state.channels.find((entry) => entry.id === item.id);
     return h("tr", {},
@@ -865,8 +871,8 @@ function drawRequests() {
         channel ? gradeTag(planInfo(channel)) : null),
       h("td", { class: "num" }, askedText(item)),
       h("td", { class: "act" },
-        h("button", { type: "button", class: "adm-btn sm primary", disabled: !channel, onclick: () => goChannel(item.id, { approve: true }) }, "승인"),
-        h("button", { type: "button", class: "adm-btn sm", onclick: () => rejectPlan(item) }, "거절")));
+        can("requests") && can("edit") ? h("button", { type: "button", class: "adm-btn sm primary", disabled: !channel, onclick: () => goChannel(item.id, { approve: true }) }, "승인") : null,
+        can("requests") ? h("button", { type: "button", class: "adm-btn sm", onclick: () => rejectPlan(item) }, "거절") : null));
   });
 
   bodyHost.replaceChildren(h("div", { class: "adm-table-wrap" },
@@ -876,25 +882,32 @@ function drawRequests() {
 }
 
 /* =====================================================================
-   관리자 (플랫폼 역할: 지금은 개발자 / 일반)
+   관리자 (플랫폼 역할: 개발자 / 플랫폼 관리자)
+   역할을 지정·해제하는 것은 개발자만 한다. 플랫폼 관리자에게는 목록만 보인다.
 ===================================================================== */
 
 let devBusy = false;
 
-async function changeRole(person, role) {
-  if (devBusy || person.uid === state.user.uid) return;
-  const promote = role === "developer";
+const canAssign = () => isTopDeveloper(state.profile);
+const KIND_ORDER = { developer: 0, admin: 1 };
+
+async function changeRole(person, kind) {
+  if (devBusy || person.uid === state.user.uid || !canAssign()) return;
+  const name = personName(person);
+  const before = act.platformKind(person);
+  const release = kind === "user";
   const ok = await showConfirm(
-    promote ? `${personName(person)}님에게 개발자 역할을 줄까요?` : `${personName(person)}님의 개발자 역할을 해제할까요?`,
-    { title: promote ? "역할 지정" : "역할 해제", confirmText: promote ? "지정" : "해제", danger: !promote });
+    release ? `${name}님의 ${act.KIND_LABEL[before]} 역할을 해제할까요?` : `${name}님에게 ${act.KIND_LABEL[kind]} 역할을 줄까요?`,
+    { title: release ? "역할 해제" : "역할 지정", confirmText: release ? "해제" : "지정", danger: release });
   if (!ok) return;
   devBusy = true;
   drawDevelopers();
   try {
-    await act.setDeveloperRole(person.uid, role);
-    person.platformRole = role;
-    person.role = role;
-    toast(promote ? "개발자 역할을 지정했습니다." : "개발자 역할을 해제했습니다.");
+    await act.setPlatformKind(person.uid, kind);
+    person.platformRole = release ? "user" : "developer";
+    person.role = person.platformRole;
+    person.platformTitle = kind;
+    toast(release ? `${act.KIND_LABEL[before]} 역할을 해제했습니다.` : `${act.KIND_LABEL[kind]} 역할을 지정했습니다.`);
   } catch (error) {
     console.error("역할 변경 실패", error);
     toast(act.adminError(error, "저장하지 못했습니다."), true);
@@ -903,23 +916,73 @@ async function changeRole(person, role) {
   if (state.section === "developers") drawDevelopers();
 }
 
+// 플랫폼 관리자가 쓸 수 있는 기능을 하나 켜거나 끈다. 누르면 바로 저장된다.
+async function toggleCan(person, key) {
+  if (devBusy || !canAssign() || act.platformKind(person) !== "admin") return;
+  const now = platformCanList(person);
+  const next = PLATFORM_CAN_KEYS.filter((item) => (item === key ? !now.includes(item) : now.includes(item)));
+  devBusy = true;
+  drawDevelopers();
+  try {
+    await act.setPlatformCan(person.uid, next);
+    person.platformCan = next;
+  } catch (error) {
+    console.error("기능 변경 실패", error);
+    toast(act.adminError(error, "저장하지 못했습니다."), true);
+  }
+  devBusy = false;
+  if (state.section === "developers") drawDevelopers();
+}
 function drawDevelopers() {
   const keep = ui.devSearch?.value || "";
-  const developers = state.users.filter(act.isDeveloperRecord).sort(byName);
+  const staff = state.users.filter(act.isDeveloperRecord)
+    .sort((a, b) => KIND_ORDER[act.platformKind(a)] - KIND_ORDER[act.platformKind(b)] || byName(a, b));
 
   const personCell = (person) => [h("b", {}, personName(person)), person.name && person.email ? h("span", { class: "adm-sub" }, person.email) : null];
+  const assignBtn = (person, kind, danger = false) =>
+    h("button", { type: "button", class: `adm-btn sm${danger ? " danger" : ""}`, disabled: devBusy, onclick: () => changeRole(person, kind) },
+      danger ? "해제" : `${act.KIND_LABEL[kind]} 지정`);
+
+  const canChips = (person) => {
+    const on = platformCanList(person);
+    // 역할을 바꿀 수 없는 사람에게는 켜진 기능만 이름표로 보여 준다.
+    if (!canAssign()) {
+      return on.length
+        ? h("div", { class: "adm-chips adm-can", role: "group", "aria-label": "쓸 수 있는 기능" },
+          on.map((key) => h("span", { class: "adm-flag" }, act.CAN_LABEL[key])))
+        : null;
+    }
+    return h("div", { class: "adm-chips adm-can", role: "group", "aria-label": "쓸 수 있는 기능" },
+      PLATFORM_CAN_KEYS.map((key) => h("button", {
+        type: "button", class: "adm-btn sm", "aria-pressed": String(on.includes(key)),
+        disabled: devBusy || !canAssign(), onclick: () => toggleCan(person, key)
+      }, act.CAN_LABEL[key])));
+  };
+  const actionsOf = (person) => {
+    if (person.uid === state.user.uid) return h("span", { class: "adm-flag me" }, "나");
+    if (!canAssign()) return null;
+    const other = act.platformKind(person) === "admin" ? "developer" : "admin";
+    return [assignBtn(person, other), assignBtn(person, "user", true)];
+  };
 
   const current = h("div", { class: "adm-box" },
-    h("div", { class: "adm-box-head" }, "관리자", h("span", { class: "adm-count" }, developers.length)),
+    h("div", { class: "adm-box-head" }, "관리자", h("span", { class: "adm-count" }, staff.length)),
     h("table", { class: "adm-table", "aria-label": "관리자 목록" },
       h("thead", {}, h("tr", {}, h("th", {}, "이름"), h("th", {}, "역할"), h("th", { class: "act" }, ""))),
-      h("tbody", {}, developers.length ? developers.map((person) => h("tr", {},
-        h("td", { class: "name" }, personCell(person)),
-        h("td", {}, h("span", { class: "adm-kind" }, "개발자")),
-        h("td", { class: "act" }, person.uid === state.user.uid
-          ? h("span", { class: "adm-flag me" }, "나")
-          : h("button", { type: "button", class: "adm-btn sm danger", disabled: devBusy, onclick: () => changeRole(person, "user") }, "해제"))))
+      h("tbody", {}, staff.length ? staff.map((person) => {
+        const kind = act.platformKind(person);
+        return h("tr", {},
+          h("td", { class: "name" }, personCell(person), kind === "admin" ? canChips(person) : null),
+          h("td", {}, h("span", { class: `adm-kind${kind === "admin" ? " staff" : ""}` }, act.KIND_LABEL[kind])),
+          h("td", { class: "act" }, actionsOf(person)));
+      })
         : h("tr", {}, h("td", { class: "adm-none" }, "없음")))));
+
+  if (!canAssign()) {
+    ui.devSearch = null;
+    bodyHost.replaceChildren(h("div", { class: "adm-one" }, current));
+    return;
+  }
 
   const results = h("div", { class: "adm-results" });
   const search = h("input", {
@@ -938,7 +1001,7 @@ function drawDevelopers() {
       h("tbody", {}, found.length ? found.slice(0, 12).map((person) => h("tr", {},
         h("td", { class: "name" }, personCell(person)),
         h("td", {}, h("span", { class: "adm-sub none" }, "일반")),
-        h("td", { class: "act" }, h("button", { type: "button", class: "adm-btn sm", disabled: devBusy, onclick: () => changeRole(person, "developer") }, "개발자 지정"))))
+        h("td", { class: "act" }, assignBtn(person, "admin"), assignBtn(person, "developer"))))
         : h("tr", {}, h("td", { class: "adm-none" }, "없음")))));
   }
 
@@ -950,7 +1013,6 @@ function drawDevelopers() {
       results)));
   drawResults();
 }
-
 /* =====================================================================
    불러오기와 시작
 ===================================================================== */
@@ -1018,7 +1080,7 @@ onAuthStateChanged(auth, async (user) => {
     setTopbarContext({ user, profile, context: null });
     document.getElementById("userEmail").textContent = user.email || "";
     const badge = document.getElementById("roleBadge");
-    badge.textContent = "개발자";
+    badge.textContent = platformRoleLabel(profile);
     badge.dataset.role = "developer";
 
     state.section = sectionFromHash();

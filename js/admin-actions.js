@@ -5,6 +5,7 @@ import { db } from "./firebase-config.js";
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getCountFromServer,
   getDocs,
@@ -384,11 +385,28 @@ export function deletePlanRequest(channelId) {
   return deleteDoc(doc(db, REQUEST_COLLECTION, channelId));
 }
 
-/* ---------- 개발자 ---------- */
+/* ---------- 플랫폼 역할 (개발자 · 플랫폼 관리자) ---------- */
 
-// users 문서의 platformRole·role 두 칸을 같이 바꾼다. (보안 규칙이 둘 중 하나만 developer여도 개발자로 본다)
-export async function setDeveloperRole(uid, role) {
-  await updateDoc(doc(db, "users", uid), { platformRole: role, role, updatedAt: serverTimestamp() });
+export const KIND_LABEL = { developer: "개발자", admin: "플랫폼 관리자" };
+export const CAN_LABEL = { create: "채널 생성", edit: "채널 수정", requests: "신청 처리" };
+
+// 둘 다 platformRole·role이 developer이고, platformTitle로 나눈다. (없으면 개발자)
+export const isDeveloperRecord = (person) => person?.platformRole === "developer" || person?.role === "developer";
+
+export function platformKind(person) {
+  if (!isDeveloperRecord(person)) return "user";
+  return person.platformTitle === "admin" ? "admin" : "developer";
 }
 
-export const isDeveloperRecord = (person) => person?.platformRole === "developer" || person?.role === "developer";
+// users 문서의 platformRole·role·platformTitle 세 칸을 같이 바꾼다. (보안 규칙이 platformRole·role 중 하나만 developer여도 플랫폼 권한으로 본다)
+// 역할이 바뀌면 기능 선택(platformCan)은 지워서 기본(전부 켜짐)으로 돌린다.
+// kind: "developer" | "admin" | "user"
+export async function setPlatformKind(uid, kind) {
+  const role = kind === "user" ? "user" : "developer";
+  await updateDoc(doc(db, "users", uid), { platformRole: role, role, platformTitle: kind, platformCan: deleteField(), updatedAt: serverTimestamp() });
+}
+
+// 플랫폼 관리자가 쓸 수 있는 기능을 저장한다. keys는 CAN_LABEL의 키 중 켜 둔 것.
+export async function setPlatformCan(uid, keys) {
+  await updateDoc(doc(db, "users", uid), { platformCan: keys, updatedAt: serverTimestamp() });
+}

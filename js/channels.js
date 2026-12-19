@@ -29,6 +29,7 @@ import {
   isMemberApproved,
   normalizeMemberStatus,
   loadPlatformProfile,
+  platformRoleLabel,
   setCurrentChannelId
 } from "./channel-context.js";
 
@@ -3953,7 +3954,9 @@ onAuthStateChanged(
         )
         .textContent =
           developer
-            ? "개발자"
+            ? platformRoleLabel(
+                currentProfile
+              )
             : "사용자";
 
 

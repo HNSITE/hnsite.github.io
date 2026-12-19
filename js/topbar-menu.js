@@ -62,7 +62,7 @@ function roleLabel() {
     currentProfile?.platformRole === "developer" ||
     currentProfile?.role === "developer"
   ) {
-    return "개발자";
+    return currentProfile.platformTitle === "admin" ? "플랫폼 관리자" : "개발자";
   }
 
   const role = currentContext?.member?.role;

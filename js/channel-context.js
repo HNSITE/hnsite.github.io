@@ -37,6 +37,115 @@ export function isDeveloper(
 }
 
 
+/*
+ * 플랫폼 역할은 둘이다. 둘 다 platformRole이 developer이고, platformTitle로 나눈다.
+ *   개발자        : platformTitle이 없거나 developer (최고관리자. 역할을 지정·해제한다)
+ *   플랫폼 관리자 : platformTitle이 admin           (플랫폼 관리를 쓰지만 역할은 못 바꾼다)
+ */
+export const PLATFORM_TITLE_ADMIN = "admin";
+
+
+export function isPlatformAdmin(
+  profile
+) {
+  return (
+    isDeveloper(
+      profile
+    ) &&
+    profile?.platformTitle ===
+      PLATFORM_TITLE_ADMIN
+  );
+}
+
+
+// 역할을 지정·해제할 수 있는 사람: 개발자 중 플랫폼 관리자가 아닌 사람
+export function isTopDeveloper(
+  profile
+) {
+  return (
+    isDeveloper(
+      profile
+    ) &&
+    !isPlatformAdmin(
+      profile
+    )
+  );
+}
+
+
+export function platformRoleLabel(
+  profile
+) {
+  return (
+    isPlatformAdmin(
+      profile
+    )
+      ? "플랫폼 관리자"
+      : "개발자"
+  );
+}
+
+
+/*
+ * 플랫폼 관리자가 쓸 수 있는 기능. 개발자가 사람마다 켜고 끈다. (platformCan 배열)
+ *   create   : 채널 생성
+ *   edit     : 채널 수정 (저장·사용자 관리·유료 승인)
+ *   requests : 신청 처리 (승인·거절·신청에서 채널 만들기)
+ * platformCan이 없으면 전부 켜진 것으로 본다. 개발자는 항상 전부 쓴다.
+ * 화면에서만 막는 값이다. (요금제 한도와 같다)
+ */
+export const PLATFORM_CAN_KEYS = [
+  "create",
+  "edit",
+  "requests"
+];
+
+
+export function platformCanList(
+  profile
+) {
+  const list =
+    profile?.platformCan;
+
+  return (
+    Array.isArray(list)
+      ? PLATFORM_CAN_KEYS.filter(
+          (key) =>
+            list.includes(key)
+        )
+      : [...PLATFORM_CAN_KEYS]
+  );
+}
+
+
+export function platformCan(
+  profile,
+  key
+) {
+  if (
+    !isDeveloper(
+      profile
+    )
+  ) {
+    return false;
+  }
+
+  if (
+    !isPlatformAdmin(
+      profile
+    )
+  ) {
+    return true;
+  }
+
+  return platformCanList(
+    profile
+  ).includes(
+    key
+  );
+}
+
+
 export function normalizeMemberStatus(
   status
 ) {
@@ -740,7 +849,9 @@ export function displayRole(
       context?.profile
     )
   ) {
-    return "개발자";
+    return platformRoleLabel(
+      context.profile
+    );
   }
 
 
