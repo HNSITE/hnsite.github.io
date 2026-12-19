@@ -123,6 +123,20 @@
       body.clear:not(.narrow) ol.brief { grid-template-columns: repeat(var(--cols, 2), 28rem); }
       body.clear:not(.narrow) .mine { width: 40rem; }
     }
+    /* OBS용(배경 없음) 세로형: 칸 폭을 정해 두지 않고 내용(이름·점수·선수표) 폭만큼만 보여 준다. 맨 아래 칩 줄은 폭을 늘리지 않고 줄바꿈한다. */
+    body.clear.narrow #board { width: max-content; min-width: 16rem; max-width: 420px; }
+    body.clear.narrow header { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+    body.clear.narrow header .note { grid-column: 1 / -1; }
+    body.clear.narrow .mine-foot { width: 0; min-width: 100%; }
+    body.clear.narrow li, body.clear.narrow .mine-head { gap: 1.2rem; }
+    @media (max-width: 900px) {
+      /* 가로형인데 OBS 화면이 좁을 때도 같다. */
+      body.clear:not(.narrow) #board { width: max-content; min-width: 16rem; max-width: 100%; margin: 0; }
+      body.clear:not(.narrow) header { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+      body.clear:not(.narrow) header .note { grid-column: 1 / -1; }
+      body.clear:not(.narrow) .mine-foot { width: 0; min-width: 100%; }
+      body.clear:not(.narrow) li, body.clear:not(.narrow) .mine-head { gap: 1.2rem; }
+    }
     @media (max-width: 900px) {
       body { padding: 1rem; }
       header .note { width: 100%; margin: 0; }
