@@ -771,7 +771,7 @@ export function setupView(app, root, { matchId }) {
         }
       }, "ghost"),
       h("span", { class: `k-grow ${errors.length && used.length ? "k-foot-error" : "muted"}` },
-        errors[0] || `${used.length}팀 · ${playing}명 준비됨${warnings.length ? ` · 확인할 것 ${warnings.length}건` : ""} · 바꾸면 자동 저장됩니다`),
+        errors[0] || `${used.length}팀 · ${playing}명 준비됨${warnings.length ? ` · 확인할 것 ${warnings.length}건` : ""}`),
       button("▶ 경기 시작", startDialog, "primary big", { disabled: errors.length > 0 }));
   }
 
