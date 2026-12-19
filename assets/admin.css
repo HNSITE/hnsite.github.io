@@ -103,7 +103,7 @@ body[data-theme="dark"] .adm{
 .adm-flag.off{background:var(--g-free-bg);color:var(--g-free)}
 .adm-flag.me{margin:0}
 .adm-kind{display:inline-block;padding:2px 8px;border-radius:4px;background:var(--g-beta-bg);color:var(--g-beta);font-size:12px;font-weight:800;white-space:nowrap}
-.adm-kind.plan{background:var(--g-trial-bg);color:var(--g-trial)}
+.adm-kind.plan,.adm-kind.staff{background:var(--g-trial-bg);color:var(--g-trial)}
 
 /* ---------- 오른쪽 상세 ---------- */
 .adm-panel{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--d-line);border-radius:6px;background:var(--d-card)}
@@ -166,6 +166,9 @@ body[data-theme="dark"] .adm{
 
 /* ---------- 개발자 ---------- */
 .adm-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.adm-one{max-width:calc(50% - 7px)}
+.adm-can{margin-top:6px}
+.adm-can .adm-flag{margin:0}
 .adm-box{border:1px solid var(--d-line);border-radius:6px;background:var(--d-card);overflow:hidden}
 .adm-box-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--d-line);background:var(--d-soft);color:var(--d-text);font-size:13px;font-weight:800}
 .adm-box-tools{padding:10px 14px;border-bottom:1px solid var(--d-line)}
@@ -190,6 +193,7 @@ body[data-theme="dark"] .adm{
   .adm-split.has-panel .adm-table-wrap{display:none}
   .adm-panel{position:static;max-height:none}
   .adm-two{grid-template-columns:minmax(0,1fr)}
+  .adm-one{max-width:none}
   .adm-table-wrap{max-height:none}
 }
 @media (min-width:1024px) and (max-width:1320px){
