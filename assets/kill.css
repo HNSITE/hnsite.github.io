@@ -453,7 +453,6 @@ body[data-feature="kill"] .k-points input[type="number"]{width:84px;flex:0 0 84p
 
 @media (max-width:900px){
   .k-two{grid-template-columns:1fr}
-  .k-builder>.k-pool{order:-1;max-height:46vh;overflow:auto}
   .k-steps button span,.k-steps button{font-size:12px}
 }
 @media (max-width:640px){
