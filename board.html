@@ -20,7 +20,7 @@
 
     /* 팀이 많으면 두 줄로 나눠 한 화면에 모두 담는다. 왼쪽 위에서 아래로, 이어서 오른쪽. */
     ol { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
-    ol.two { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); grid-auto-flow: column; }
+    ol.two { grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); grid-auto-flow: column; }
     li { position: relative; display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) auto auto; align-items: center; gap: 1.1rem; min-width: 0; padding: .7rem 1.4rem .7rem .7rem; border: 1px solid rgba(255, 255, 255, .06); border-radius: 1.1rem; background: rgba(34, 30, 48, .96); }
     .place { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: .9rem; background: #322c47; font-size: 2rem; font-weight: 900; }
     .place.word { font-size: 1.1rem; color: #b8b1d0; }
@@ -39,6 +39,42 @@
     .extra { min-width: 4rem; font-size: 1.3rem; font-weight: 700; color: #cbc4e4; text-align: right; white-space: nowrap; }
     .main { min-width: 6.5rem; font-size: 3rem; font-weight: 900; line-height: 1.1; text-align: right; white-space: nowrap; }
     .main small { font-size: 1.1rem; font-weight: 400; color: #cbc4e4; }
+    /* 목표가 있는 팀: 달성률(%)을 크게, 점수 / 목표는 그 아래에 */
+    .main.goal { display: grid; justify-items: end; gap: .15rem; min-width: 9rem; font-size: 1rem; }
+    .main.goal .pct { font-size: 2.4rem; font-weight: 900; line-height: 1.1; }
+    .main.goal small { font-size: 1.05rem; font-weight: 700; }
+
+    /* 팀정보: 방송인 팀의 순위, 선수별 킬·딜·감점·점수, 팀 전체 가감점 */
+    .mine { width: 42rem; max-width: 100%; margin-top: 1rem; padding: .6rem 1rem .7rem; border: 1px solid rgba(156, 133, 240, .35); border-radius: 1.1rem; background: rgba(20, 17, 29, .94); }
+    .mine.none { width: auto; display: inline-block; padding: .5rem 1rem; font-size: 1.2rem; font-weight: 700; color: #cbc4e4; }
+    .mine.out { opacity: .6; }
+    .mine-head { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; }
+    .mine-head .place { width: 3.4rem; height: 3.4rem; font-size: 1.35rem; }
+    .mine-head .place.word { font-size: 1rem; }
+    .mine.r1 .place { background: #ffd24a; color: #2b1d00; }
+    .mine.r2 .place { background: #cfd6e6; color: #1b2030; }
+    .mine.r3 .place { background: #e0a070; color: #2c1500; }
+    .mine-head b { display: flex; align-items: center; gap: .6rem; min-width: 0; font-size: 1.7rem; font-weight: 900; line-height: 1.25; }
+    .mine-head b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mine-head .main { min-width: 0; font-size: 2rem; }
+    .mine-head .main.goal { gap: 0; }
+    .mine-head .main.goal .pct { font-size: 1.9rem; }
+    .mine-head .main.goal small { font-size: 1rem; }
+    .mine-cols, .mine-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 3.8rem); gap: .4rem; align-items: center; text-align: right; line-height: 1.3; }
+    .mine-cols { margin-top: .5rem; padding-bottom: .2rem; border-bottom: 1px solid rgba(255, 255, 255, .14); font-size: .9rem; font-weight: 700; color: #cbc4e4; }
+    .mine-row { padding: .12rem 0; font-size: 1.25rem; font-weight: 700; }
+    .mine-row b { font-size: 1.35rem; font-weight: 900; }
+    .mine-cols span:first-child, .mine-row .nm { text-align: left; }
+    .mine-row .nm { overflow: hidden; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+    .mine .neg { color: #ff9db0; }
+    .mine .pos { color: #8ff0c2; }
+    .mine-foot { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin-top: .3rem; padding-top: .35rem; border-top: 1px solid rgba(255, 255, 255, .14); font-size: 1.05rem; font-weight: 700; line-height: 1.3; color: #cbc4e4; }
+    .mine-foot b { font-weight: 900; }
+    #board > ol { margin-bottom: 1rem; }
+    /* OBS(배경 없음)에서는 팀정보 칸을 화면 맨 아래에 붙인다. 순위가 길면 그 바로 아래로 밀린다. */
+    body.clear #board { display: flex; flex-direction: column; min-height: calc(100vh - 4rem); }
+    body.clear .mine { margin-top: auto; }
+    body.clear.narrow #board { min-height: calc(100vh - 2rem); }
     .move { font-size: 1.1rem; font-style: normal; white-space: nowrap; }
     .move.up { color: #7ee2b0; }
     .move.down { color: #ff9db0; }
@@ -58,13 +94,35 @@
     body.narrow header h1 { font-size: 1.3rem; }
     body.narrow header .note { width: 100%; margin: 0; font-size: 1rem; }
     body.narrow ol.two { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
-    body.narrow li { grid-template-columns: 2.6rem minmax(0, 1fr) auto; gap: .7rem; padding: .45rem .9rem .45rem .45rem; }
-    body.narrow .place { width: 2.6rem; height: 2.6rem; font-size: 1.3rem; }
-    body.narrow .place.word { font-size: .8rem; }
-    body.narrow .who b { font-size: 1.25rem; }
-    body.narrow .who small, body.narrow .bar, body.narrow .extra { display: none; }
-    body.narrow em { flex: none; padding: .02rem .45rem; font-size: .8rem; }
-    body.narrow .main { min-width: 0; font-size: 1.7rem; }
+    body.narrow li, ol.brief li { grid-template-columns: 2.6rem minmax(0, 1fr) auto; gap: .7rem; padding: .45rem .9rem .45rem .45rem; }
+    body.narrow .place, ol.brief .place { width: 2.6rem; height: 2.6rem; font-size: 1.3rem; }
+    body.narrow .place.word, ol.brief .place.word { font-size: .8rem; }
+    body.narrow .who b, ol.brief .who b { font-size: 1.25rem; }
+    body.narrow .who small, body.narrow .bar, body.narrow .extra, ol.brief .who small, ol.brief .bar, ol.brief .extra { display: none; }
+    body.narrow em, ol.brief em { flex: none; padding: .02rem .45rem; font-size: .8rem; }
+    body.narrow .main, ol.brief .main { min-width: 0; font-size: 1.7rem; }
+    body.narrow .main.goal, ol.brief .main.goal { gap: 0; font-size: .8rem; }
+    body.narrow .main.goal .pct, ol.brief .main.goal .pct { font-size: 1.5rem; }
+    body.narrow .main.goal small, ol.brief .main.goal small { font-size: .8rem; }
+    body.narrow .mine { width: 100%; padding: .6rem .8rem .7rem; }
+    body.narrow .mine-head { grid-template-columns: 3rem minmax(0, 1fr) auto; gap: .6rem; }
+    body.narrow .mine-head .place { width: 3rem; height: 3rem; font-size: 1.2rem; }
+    body.narrow .mine-head b { font-size: 1.3rem; }
+    body.narrow .mine-head .main { font-size: 1.6rem; }
+    body.narrow .mine-head .main.goal .pct { font-size: 1.5rem; }
+    body.narrow .mine-cols, body.narrow .mine-row { grid-template-columns: minmax(0, 1fr) repeat(4, 2.8rem); gap: .2rem; }
+    body.narrow .mine-row { font-size: 1.05rem; }
+    body.narrow .mine-row b { font-size: 1.15rem; }
+    body.narrow .mine-foot { font-size: .9rem; }
+
+    /* OBS용(배경 없음) 가로: 게임 화면을 덜 가리도록 줄 폭을 줄이고 왼쪽 위에 붙인다. 이름과 점수 사이가 비지 않는다. */
+    @media (min-width: 901px) {
+      body.clear:not(.narrow) #board { width: max-content; max-width: 100%; margin: 0; }
+      body.clear:not(.narrow) ol { grid-template-columns: 40rem; }
+      body.clear:not(.narrow) ol.two { grid-template-columns: repeat(var(--cols, 2), 40rem); }
+      body.clear:not(.narrow) ol.brief { grid-template-columns: repeat(var(--cols, 2), 28rem); }
+      body.clear:not(.narrow) .mine { width: 40rem; }
+    }
     @media (max-width: 900px) {
       body { padding: 1rem; }
       header .note { width: 100%; margin: 0; }
@@ -74,6 +132,9 @@
       .extra { display: none; }
       .who b { font-size: 1.4rem; }
       .main { min-width: 0; font-size: 2.1rem; }
+      .main.goal { min-width: 0; }
+      .main.goal .pct { font-size: 1.7rem; }
+      .mine { width: 100%; }
     }
   </style>
 </head>
