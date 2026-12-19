@@ -1,22 +1,22 @@
-// 채널 등급(무료 / 1만원 / 3만원)과 한도를 한곳에서 정한다. 화면은 여기 값만 본다.
+// 채널 등급(무료 / 베이직 / 프로)과 한도를 한곳에서 정한다. 화면은 여기 값만 본다.
 //
 // 이용 상태(subscriptionStatus)
 //   free    무료
-//   lite    1만원
-//   active  3만원   (예전의 "유료". 그대로 3만원 한도를 쓴다)
-//   beta    베타    (3만원과 같은 한도)
-//   trial   체험    (3만원과 같은 한도, 만료일이 있다)
+//   lite    베이직
+//   active  프로   (예전의 "유료". 그대로 프로 한도를 쓴다)
+//   beta    베타    (프로와 같은 한도)
+//   trial   체험    (프로와 같은 한도, 만료일이 있다)
 //   expired 만료    (읽기만 된다. 이미 있는 기록은 하나도 가리지 않는다)
 //   lite·active·beta·trial은 만료일이 있을 수 있다.
 //
 // 한도는 화면에서만 지킨다. 새로 만들 때만 막고, 진행 중인 회차나 저장된 기록은 건드리지 않는다.
 
-export const STATUS_LABEL = { free: "무료", lite: "1만원", active: "3만원", beta: "베타", trial: "체험", expired: "만료" };
+export const STATUS_LABEL = { free: "무료", lite: "베이직", active: "프로", beta: "베타", trial: "체험", expired: "만료" };
 export const STATUS_LIST = ["free", "lite", "active", "beta", "trial", "expired"];
 
-// 요금제 카드에 놓이는 세 단계. 베타·체험·만료는 3만원 칸에 놓는다.
+// 요금제 카드에 놓이는 세 단계. 베타·체험·만료는 프로 칸에 놓는다.
 export const TIERS = ["free", "lite", "paid"];
-export const TIER_LABEL = { free: "무료", lite: "1만원", paid: "3만원" };
+export const TIER_LABEL = { free: "무료", lite: "베이직", paid: "프로" };
 // 유료 신청에서 고를 수 있는 등급 → 승인했을 때 저장되는 이용 상태
 export const REQUEST_GRADE = { lite: "lite", paid: "active" };
 
@@ -63,7 +63,7 @@ export const LIMITS = {
 export const PRICE = { free: 0, lite: 10000, paid: 30000 };
 
 // 유료 신청은 planRequests/{채널 id} 문서 하나로 쌓인다. 개발자가 플랫폼 관리 화면에서 승인하면 지워진다.
-// 문서의 plan 값("lite" | "paid")이 신청한 등급이다. 값이 없는 예전 신청은 3만원으로 본다.
+// 문서의 plan 값("lite" | "paid")이 신청한 등급이다. 값이 없는 예전 신청은 프로로 본다.
 export const REQUEST_COLLECTION = "planRequests";
 export const requestTier = (request) => (request?.plan === "lite" ? "lite" : "paid");
 
@@ -98,12 +98,12 @@ export function cardLines(kind) {
   if (kind === "lite") {
     return ["무료의 모든 기능 +", `팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명 · 관리자 ${l.admins}명`, "티어 균형 팀 짜기", "자유 텍스트 빙고", history(l)];
   }
-  return ["1만원의 모든 기능 +", `팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명 · 관리자 ${l.admins}명`, "빙고 사진", "기록·전적 · 활동 기록 전체"];
+  return ["베이직의 모든 기능 +", `팀 ${l.teams}팀`, `준비 중인 회차 ${l.drafts}개`, `빙고방 ${l.bingoRooms}개`, `멤버 ${l.members}명 · 관리자 ${l.admins}명`, "빙고 사진", "기록·전적 · 활동 기록 전체"];
 }
 
 const DAY = 86400000;
 
-// 이용 상태 → 어느 한도표를 쓰는지. lite만 1만원이고, 3만원·베타·체험·만료는 3만원 한도다.
+// 이용 상태 → 어느 한도표를 쓰는지. lite만 베이직이고, 프로·베타·체험·만료는 프로 한도다.
 const tierOf = (status) => (status === "free" ? "free" : status === "lite" ? "lite" : "paid");
 
 // 채널 문서 하나로 지금 등급을 알아낸다. 값이 없으면 예전 채널이므로 베타로 본다.
@@ -128,7 +128,7 @@ export function planInfo(channel) {
   };
 }
 
-// 이름표에 쓰는 글자. 예: "3만원 · 12일 남음", "무료"
+// 이름표에 쓰는 글자. 예: "프로 · 12일 남음", "무료"
 export function planText(plan) {
   if (plan.endsAt === null || plan.expired || plan.free) return plan.label;
   return `${plan.label} · ${Math.max(plan.daysLeft, 0)}일 남음`;
@@ -149,12 +149,12 @@ const upText = (plan, key, unit) => {
   return up ? ` · ${TIER_LABEL[up]} 채널은 ${LIMITS[up][key]}${unit}까지` : "";
 };
 
-// 한도를 넘는 일을 하려 할 때 띄우는 한 줄. 예: "팀 3팀 · 최대 1팀 · 1만원 채널은 3팀까지"
+// 한도를 넘는 일을 하려 할 때 띄우는 한 줄. 예: "팀 3팀 · 최대 1팀 · 베이직 채널은 3팀까지"
 export function overText(label, key, need, plan, unit = "개") {
   return `${label} ${need}${unit} · 최대 ${plan.limits[key]}${unit}${upText(plan, key, unit)}`;
 }
 
-// 한도에 닿았을 때 띄우는 한 줄. 예: "준비 중인 회차 1/1개 · 1만원 채널은 2개까지"
+// 한도에 닿았을 때 띄우는 한 줄. 예: "준비 중인 회차 1/1개 · 베이직 채널은 2개까지"
 export function fullText(label, key, used, plan, unit = "개") {
   return `${label} ${used}/${plan.limits[key]}${unit}${upText(plan, key, unit)}`;
 }
@@ -162,10 +162,10 @@ export function fullText(label, key, used, plan, unit = "개") {
 // 잠긴 기능을 눌렀을 때 띄우는 한 줄. 그 기능이 처음 열리는 단계를 알려 준다.
 export function lockText(key) {
   const first = TIERS.find((tier) => LIMITS[tier][key]);
-  return first === "lite" ? "1만원 이상 채널 기능입니다." : "3만원 채널 기능입니다.";
+  return first === "lite" ? "베이직 이상 채널 기능입니다." : "프로 채널 기능입니다.";
 }
 
-// 가려진 것이 다시 보이는 단계의 이름. 예: 기록 한도는 무료에서 "1만원", 1만원에서 "3만원"
+// 가려진 것이 다시 보이는 단계의 이름. 예: 기록 한도는 무료에서 "베이직", 베이직에서 "프로"
 export function unlockLabel(plan, key) {
   const up = tierAbove(plan, key);
   return up ? TIER_LABEL[up] : "";
