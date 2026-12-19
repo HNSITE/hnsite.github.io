@@ -7,8 +7,9 @@ import {
 import { ruleList, rulesSummary } from "./forms.js";
 import { askText, button, dateText, download, h, liveView, modal, rankTable, run, showConfirm } from "./ui.js";
 import { rowDeleteButton } from "./round-actions.js";
+import { unlockLabel } from "../plan.js";
 
-// 무료 채널은 끝난 회차 중 최근 몇 개만 보인다. 나머지는 지우지 않고 가리기만 한다.
+// 3만원보다 낮은 등급은 끝난 회차 중 최근 몇 개만 보인다. 나머지는 지우지 않고 가리기만 한다.
 function visibleMatches(app) {
   const max = app.plan.limits.historyMatches;
   if (!Number.isFinite(max)) return app.matches;
@@ -57,7 +58,7 @@ export function matchView(app, root, { matchId }) {
     if (!match || match.status === "draft" || (match.status === "deleted" && !app.isManager)) {
       return h("p", { class: app.ready ? "k-empty" : "k-empty hn-wait" }, app.ready ? "볼 수 없는 회차입니다." : "불러오는 중입니다…");
     }
-    if (!visibleMatches(app).includes(match)) return h("p", { class: "k-empty" }, "🔒 유료 채널에서 볼 수 있는 회차입니다.");
+    if (!visibleMatches(app).includes(match)) return h("p", { class: "k-empty" }, `🔒 ${unlockLabel(app.plan, "historyMatches")} 채널에서 볼 수 있는 회차입니다.`);
     const teams = app.teams(matchId);
     if (!teams) return h("p", { class: "k-empty hn-wait" }, "불러오는 중입니다…");
     const ranked = rankTeams(teams, match.rules);
@@ -178,7 +179,7 @@ export function recordView(app, root) {
         h("b", {}, m.title),
         h("small", {}, `${MODE_LABEL[m.rules.mode]} · ${dateText(m.startedAt)} 시작`),
         button("경기 현황 보기", () => app.go("home")))),
-      h("h3", {}, `지난 회차 ${past.length}개`, hidden ? h("span", { class: "k-chip lock" }, `🔒 이전 ${hidden}회차는 유료`) : null),
+      h("h3", {}, `지난 회차 ${past.length}개`, hidden ? h("span", { class: "k-chip lock" }, `🔒 이전 ${hidden}회차는 ${unlockLabel(app.plan, "historyMatches")}`) : null),
       past.length ? h("div", { class: "k-records" }, past.map(pastCard)) : h("p", { class: "k-empty" }, query || mode !== "all" ? "조건에 맞는 회차가 없습니다." : "종료한 회차가 없습니다.")
     ];
   }

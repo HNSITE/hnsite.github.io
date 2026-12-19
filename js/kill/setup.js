@@ -7,7 +7,7 @@ import { autoAssign, drawSlot, fillRemaining, orderBySkill, seededRandom, spread
 import { ruleList, rulesForm } from "./forms.js";
 import { canPlay, channelPlayers, ensureEntries, linkModal, linkNotice, linkable, ownPoints } from "./players.js";
 import { askText, button, field, h, liveView, modal, run, showConfirm, toast } from "./ui.js";
-import { PAID_ONLY, fullText, isFull, overText } from "../plan.js";
+import { fullText, isFull, lockText, overText } from "../plan.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -106,7 +106,7 @@ export function setupView(app, root, { matchId }) {
   // 참가 인원이 다 들어갈 만큼 빈 팀을 만들어 둔다.
   function ensureTeams() {
     // 등급별 팀 수 한도까지만 만든다. 자리가 모자라면 남은 사람은 ‘팀에 없음’에 둔다.
-    const need = Math.min(Math.max(2, Math.ceil(d.candidates.length / size())), Math.max(2, app.plan.limits.teams));
+    const need = Math.min(Math.max(2, Math.ceil(d.candidates.length / size())), Math.max(1, app.plan.limits.teams));
     if (d.teams.length >= need) return;
     while (d.teams.length < need) d.teams.push(emptyTeam());
     renameAuto(info());
@@ -359,9 +359,9 @@ export function setupView(app, root, { matchId }) {
   }
 
   // 등급에 없는 기능은 잠금 표시를 달고, 눌러도 알림만 띄운다.
-  const lock = (allowed, label, onclick, kind, extra = {}) => (allowed
+  const lock = (feature, label, onclick, kind, extra = {}) => (app.plan.limits[feature]
     ? button(label, onclick, kind, extra)
-    : button(`🔒 ${label.replace(/^[^\p{L}\p{N}]+/u, "")}`, () => toast(PAID_ONLY), "ghost locked", { ...extra, disabled: false }));
+    : button(`🔒 ${label.replace(/^[^\p{L}\p{N}]+/u, "")}`, () => toast(lockText(feature)), "ghost locked", { ...extra, disabled: false }));
 
   const tierClass = (person) => (person.tierId ? `k-t${person.tierOrder % 6}` : "k-tn");
   const tierMark = (person) => (person.tierId ? person.tierName.match(/^\d+/)?.[0] || person.tierName.slice(0, 1) : "?");
@@ -634,8 +634,8 @@ export function setupView(app, root, { matchId }) {
         stat("팀", `${d.teams.length}/${app.plan.limits.teams}팀`, d.teams.length > app.plan.limits.teams ? "warn" : ""),
         stat("팀 점수", range, "", "가득 찬 팀의 티어 점수 합"),
         h("span", { class: "k-grow" }),
-        // 잠긴 기능도 눌러 볼 수 있다. 누르면 유료 채널 기능이라고만 알려 준다.
-        lock(app.plan.limits.balance, "⚖ 티어 균형으로 팀 짜기", () => autoFill(true), "primary", { disabled: playable().length < 2 }),
+        // 잠긴 기능도 눌러 볼 수 있다. 누르면 어느 등급부터 쓰는 기능인지만 알려 준다.
+        lock("balance", "⚖ 티어 균형으로 팀 짜기", () => autoFill(true), "primary", { disabled: playable().length < 2 }),
         button("남은 사람만 채우기", fillLeft, "ghost", { disabled: !waiting.length })),
       // 자리마다 따로 뽑는다. 1번 자리는 높은 티어, 그다음 자리는 그 아래 티어. 숫자는 채워진 팀 수.
       size() > 1 ? h("div", { class: "k-draw" },
