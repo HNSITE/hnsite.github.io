@@ -15,7 +15,7 @@ export const PAID_ONLY = "유료 채널 기능입니다.";
 
 export const LIMITS = {
   free: {
-    teams: 6,
+    teams: 2,
     drafts: 1,
     bingoRooms: 2,
     members: 30,
@@ -108,7 +108,7 @@ export const countText = (used, max) => (Number.isFinite(max) ? `${used}/${max}`
 
 export const isFull = (used, max) => Number.isFinite(max) && used >= max;
 
-// 한도를 넘는 일을 하려 할 때 띄우는 한 줄. 예: "팀 8팀 · 최대 6팀 · 유료 채널은 30팀까지"
+// 한도를 넘는 일을 하려 할 때 띄우는 한 줄. 예: "팀 3팀 · 최대 2팀 · 유료 채널은 30팀까지"
 export function overText(label, key, need, plan, unit = "개") {
   const now = `${label} ${need}${unit} · 최대 ${plan.limits[key]}${unit}`;
   return plan.free ? `${now} · 유료 채널은 ${LIMITS.paid[key]}${unit}까지` : now;
