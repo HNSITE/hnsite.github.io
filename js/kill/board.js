@@ -27,14 +27,20 @@ let lastRanks = new Map();
 const message = (text) => host.replaceChildren(h("p", { class: "b-wait" }, text));
 
 // 순위가 바뀐 팀은 1분 동안 "▲1"처럼 변동 폭을 보여 준다.
+// 새 점수가 없어도 1분이 지나면 사라지도록, 가장 먼저 사라질 시각에 화면을 다시 그린다.
+const MOVE_MS = 60000;
 const moves = new Map();
+let expireAt = Infinity;
+let expireTimer = 0;
 
 function row(key, rank, { name, mark, sub, bar, note, value, lead, goal }, extra = "") {
   const before = lastRanks.get(key);
   const changed = Boolean(before && rank && before !== rank);
   if (changed) moves.set(key, { diff: before - rank, at: Date.now() });
   const move = moves.get(key);
-  const badge = move && Date.now() - move.at < 60000
+  const showing = Boolean(move && Date.now() - move.at < MOVE_MS);
+  if (showing) expireAt = Math.min(expireAt, move.at + MOVE_MS);
+  const badge = showing
     ? h("i", { class: `move ${move.diff > 0 ? "up" : "down"}` }, `${move.diff > 0 ? "▲" : "▼"}${Math.abs(move.diff)}`) : null;
   // 시작 직후처럼 모두 0이면 1~3위 색을 칠하지 않는다.
   return h("li", { class: `${changed ? (rank < before ? "up" : "down") : ""} ${lead && rank && rank <= 3 ? `r${rank}` : ""} ${extra}` },
@@ -99,6 +105,11 @@ function draw() {
   const ranks = new Map();
   const all = rankTeams(teams, match.rules);
   const ranked = all.slice(0, limit || undefined);
+  // 시작 점수를 빼고 모든 팀의 점수가 0이면 처음 상태다(점수를 전부 지운 경우 포함). 변동 표시와 이전 순위 기록을 지운다.
+  const fresh = all.every(({ score }) => score.score === score.extra);
+  if (fresh) { moves.clear(); lastRanks = new Map(); }
+  expireAt = Infinity;
+  clearTimeout(expireTimer);
   const showRank = board.showRank !== false;
   // 방송인 목록(예전 주소는 한 명만 저장). 주소에 방송인이 있으면 그 사람, 없으면 방송인이 딱 한 명일 때만 그 사람의 팀을 보여 준다.
   const streamers = Array.isArray(board.streamers) ? board.streamers : board.teamPid ? [board.teamPid] : [];
@@ -127,7 +138,8 @@ function draw() {
         lead: score.score > 0
       }, `${team.state === "surrendered" ? "out" : ""} ${done ? "done" : ""}`);
     }), showTeam);
-    lastRanks = new Map([...lastRanks, ...ranks]);
+    // 처음 상태의 동점 순위는 기억하지 않는다. 첫 점수가 났을 때 뒤처진 팀에 ▼가 붙지 않게.
+    lastRanks = fresh ? new Map() : new Map([...lastRanks, ...ranks]);
     const title = `${match.title} ${ended ? "순위" : "실시간 순위"}`;
     parts.push(h("header", {}, h("span", { class: `state ${ended ? "end" : ""}` }, ended ? "최종" : "LIVE"), h("h1", {}, title), note ? h("span", { class: "note" }, note) : null), table);
   }
@@ -136,6 +148,7 @@ function draw() {
     parts.push(mine ? teamCard(mine) : h("section", { class: "mine none" }, h("span", {}, "팀 없음")));
   }
   host.replaceChildren(...parts);
+  if (Number.isFinite(expireAt)) expireTimer = setTimeout(draw, Math.max(200, expireAt - Date.now() + 100));
 }
 
 function watchMatch(id) {
