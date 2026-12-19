@@ -323,8 +323,8 @@ body[data-feature="kill"] .k-inputs .k-stepper input:not(.wide){width:64px}
 .k-person.used{opacity:.38}
 .k-person.picked{background:var(--k-solid);color:#fff;opacity:1}
 .k-person.picked small{color:#fff}
-/* 팀 편성: 왼쪽 티어별 명단, 오른쪽 팀 전체 */
-.k-builder{display:grid;grid-template-columns:360px minmax(0,1fr);gap:12px;align-items:start}
+/* 팀 편성: 위에 팀 짜기, 아래에 티어별 명단 */
+.k-builder{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .k-team-bar{gap:8px 10px}
 .k-team-bar h2{margin:0;font-size:20px;font-weight:800}
 .k-team-bar .k-chip{margin:0;padding:6px 12px;border:1px solid var(--k-line);background:var(--k-card);font-size:13px}
@@ -335,14 +335,13 @@ body[data-feature="kill"] .k-team-bar .k-btn,body[data-feature="kill"] .k-team-b
 .k-more summary{width:max-content;padding:4px 2px;color:var(--k-muted);font-size:13px;font-weight:700;cursor:pointer}
 .k-more .k-toolbar{margin:8px 0 0}
 .k-btn.ghost.out{color:var(--k-bad);border-color:currentColor}
-.k-pool{position:sticky;top:76px;max-height:calc(100vh - 84px);overflow:auto}
-body[data-feature="kill"] .panel.k-pool{padding:12px}
-.k-pool-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
-.k-pool-head b{flex:1}
-.k-tier-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:6px;padding:5px 0;border-top:1px solid var(--k-line)}
-.k-tier-label{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--k-muted)}
-.k-tier-label b{max-width:100%;padding:1px 5px;border-radius:6px;color:var(--k-text);font-size:12px;text-align:center;overflow-wrap:anywhere}
-.k-tier-names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;align-content:start}
+.k-pool{display:grid;gap:10px;min-width:0}
+body[data-feature="kill"] .panel.k-pool-bar{margin:0;padding:12px 14px}
+.k-pool-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.k-pool-head{display:flex;align-items:baseline;gap:8px}
+.k-pool-head b{font-size:17px}
+.k-pool-bar>.k-notice,.k-pool-bar>p{margin:10px 0 0}
+.k-pool .k-column.cn .k-names{grid-template-columns:repeat(auto-fill,minmax(152px,1fr))}
 body[data-feature="kill"] .k-chipname{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;height:30px;margin:0;padding:0 6px;border:2px solid var(--k-accent);border-radius:8px;background:var(--k-card);color:var(--k-text);font-size:13px;font-weight:800}
 .k-chipname span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .k-chipname small{flex:none;font-size:11px;font-weight:500}
@@ -453,8 +452,8 @@ body[data-feature="kill"] .k-points input[type="number"]{width:84px;flex:0 0 84p
 .ui-dialog-card p{white-space:pre-line}
 
 @media (max-width:900px){
-  .k-two,.k-builder{grid-template-columns:1fr}
-  .k-pool{position:static;max-height:46vh}
+  .k-two{grid-template-columns:1fr}
+  .k-builder>.k-pool{order:-1;max-height:46vh;overflow:auto}
   .k-steps button span,.k-steps button{font-size:12px}
 }
 @media (max-width:640px){
@@ -583,13 +582,6 @@ body[data-feature="kill"] .k-rule-sec .k-form-grid input[type="number"]{max-widt
   .k-more{margin:0 0 12px}
   .k-more>summary{display:none}
   .k-more .k-toolbar{margin:0}
-  .k-builder{grid-template-columns:minmax(340px,400px) minmax(0,1fr)}
-  .k-pool{top:16px;max-height:calc(100vh - 32px)}
-  .k-tier-rows{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:8px;align-items:start;overflow-x:auto}
-  .k-tier-row{display:flex;flex-direction:column;gap:6px;min-width:0;padding:0;border:0}
-  .k-tier-label{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 6px;padding:6px 4px;border-radius:9px;background:var(--k-soft)}
-  .k-tier-label b{width:max-content}
-  .k-tier-names{grid-template-columns:minmax(0,1fr)}
   .k-pick{top:16px}
   /* 팀 한 줄에 선수가 나란히: 번호 · 팀 이름 · 자리 · 점수 */
   .k-team-grid{grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:6px}
@@ -604,8 +596,6 @@ body[data-feature="kill"] .k-rule-sec .k-form-grid input[type="number"]{max-widt
 @media (min-width:1024px) and (max-width:1599px){
   .k-rule-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .k-rule-sec.rotate{grid-column:1/-1}
-  .k-builder{grid-template-columns:minmax(0,1fr)}
-  .k-pool{position:static;max-height:none}
 }
 
 /* 팀 시트 */
@@ -866,7 +856,7 @@ body[data-feature="kill"] .k-adj .k-btn{margin:0}
   .k-tier-edit.head>span:last-child{display:none}
 }
 
-/* 회차 준비 한 화면: 위 규칙 요약 / 왼쪽 채널 사용자 / 오른쪽 팀 / 아래 시작 */
+/* 회차 준비 한 화면: 위 규칙 요약 / 팀 짜기 / 아래 티어별 명단 / 맨 아래 시작 */
 body[data-feature="kill"] .panel.k-setup-head{margin-bottom:12px;padding:12px 14px}
 .k-setup-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 body[data-feature="kill"] .k-setup-line input.k-setup-title{flex:0 1 220px;width:auto;margin:0;font-size:17px;font-weight:800}
@@ -875,9 +865,9 @@ body[data-feature="kill"] .k-setup-line input.k-setup-title{flex:0 1 220px;width
 body[data-feature="kill"] .k-setup-line .k-btn{margin:0 0 0 auto}
 .k-setup-head .k-rule-grid{margin-top:12px}
 .k-pool-head small{color:var(--k-muted);font-size:12px}
-body[data-feature="kill"] .k-pool input.k-find{width:100%;min-height:42px;margin:0 0 8px;font-size:15px}
-.k-pool-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-body[data-feature="kill"] .k-pool-actions .k-btn{flex:1;margin:0;white-space:nowrap}
+body[data-feature="kill"] .k-pool input.k-find{flex:1 1 220px;width:auto;max-width:360px;min-height:42px;margin:0;font-size:15px}
+.k-pool-actions{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+body[data-feature="kill"] .k-pool-actions .k-btn{flex:none;margin:0;white-space:nowrap}
 .k-link-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .k-blocked small{display:block;margin:2px 0 6px}
 body[data-feature="kill"] .k-chipname.off{border:1px solid var(--k-line);background:var(--k-card);color:var(--k-text);font-weight:600}
@@ -886,6 +876,11 @@ body[data-feature="kill"] .k-chipname.on small{color:var(--k-accent)}
 .k-board{min-width:0}
 .k-board-head{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-bottom:8px}
 body[data-feature="kill"] .k-board-head .k-btn{min-height:44px;margin:0;font-size:15px}
+.k-draw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px}
+.k-draw>b{margin-right:4px;font-size:13px}
+body[data-feature="kill"] .k-draw .k-btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin:0;font-size:14px}
+.k-draw .k-btn small{padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.22);font-size:12px;font-weight:700}
+.k-draw .k-btn.ghost small{background:var(--k-soft);color:var(--k-muted)}
 .k-board-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 body[data-feature="kill"] .k-board-tools .k-btn{margin:0}
 .k-tray{margin-bottom:8px;padding:8px 10px;border:1px dashed var(--k-accent);border-radius:12px;background:var(--k-card)}
@@ -913,7 +908,6 @@ body[data-feature="kill"] .k-team-card header .k-btn.k-tie.on{border-color:var(-
 @media (min-width:1024px){
   .k-team-card{grid-template-columns:22px minmax(72px,.7fr) repeat(var(--size),minmax(0,1fr)) 30px 42px}
   body[data-feature="kill"] .k-team-card header .k-btn.k-tie{grid-column:-3;padding:0}
-  .k-pool .k-tier-names{grid-template-columns:minmax(0,1fr)}
   .k-untiered-list{grid-template-columns:repeat(auto-fill,minmax(420px,1fr))}
 }
 @media (max-width:600px){
@@ -922,18 +916,8 @@ body[data-feature="kill"] .k-team-card header .k-btn.k-tie.on{border-color:var(-
   body[data-feature="kill"] .k-untiered-list .k-point input{width:100%;flex:1 1 auto;min-width:0}
 }
 @media (min-width:1024px){
-  .k-view.k-setup .k-tier-rows{grid-auto-columns:minmax(0,1fr);gap:6px;overflow-x:visible}
-  .k-view.k-setup .k-team-grid{grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))}
+  .k-view.k-setup .k-team-grid{grid-template-columns:repeat(auto-fill,minmax(min(560px,100%),1fr))}
   .k-view.k-setup .k-team-grid.squad{grid-template-columns:minmax(0,1fr)}
-}
-@media (min-width:1360px){
-  .k-view.k-setup .k-builder{grid-template-columns:420px minmax(0,1fr)}
-}
-/* 가운데 칸이 좁으면 팀 카드를 세로로 쌓는다. */
-@media (min-width:1024px) and (max-width:1599px){
-  .k-view.k-setup .k-team-grid,.k-view.k-setup .k-team-grid.squad{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
-  .k-view.k-setup .k-team-card{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:6px}
-  .k-view.k-setup .k-team-card header{display:flex}
 }
 .k-name.nolink{border:1px dashed var(--k-line);opacity:.75}
 .k-name.nolink small{color:var(--k-bad);font-size:11px;font-weight:700}
