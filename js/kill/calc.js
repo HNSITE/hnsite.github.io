@@ -128,11 +128,12 @@ export function computeStats(rounds, players, rotation) {
     players.forEach((player, i) => {
       if (!player) return;
       const cell = round.p?.[i] || {};
-      const own = (stats.p[i] ||= { k: 0, d: 0, x: 0, mk: 0, md: 0 });
+      const own = (stats.p[i] ||= { k: 0, d: 0, dp: 0, x: 0, mk: 0, md: 0 });
       const kills = num(cell.k);
       const damage = num(cell.d);
       own.k += kills;
       own.d += damage;
+      own.dp = num(own.dp) + Math.floor(damage / 100); // 방송 화면에서 선수별 딜 점수를 정확히 보여 주려고 라운드마다 내림한 값을 쌓는다
       own.x += cell.x ? 1 : 0;
       own.mk = Math.max(own.mk, kills);
       own.md = Math.max(own.md, damage);
