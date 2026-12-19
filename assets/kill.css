@@ -935,6 +935,11 @@ body[data-feature="kill"] .k-team-card header .k-btn.k-tie.on{border-color:var(-
 .k-board-panel .k-board-choice .k-seg .k-btn{flex:1 1 auto;padding:7px 6px}
 .k-board-panel .k-title-row{margin-bottom:0}
 .k-board-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.k-board-streamers{display:grid;gap:6px;margin:10px 0 0}
+.k-board-streamers>span{color:var(--k-muted);font-size:13px;font-weight:800}
+.k-streamer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border-radius:12px;background:var(--k-soft)}
+.k-streamer b{flex:1 1 80px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-board-streamers select{width:100%}
 
 /* 무료·유료 등급: 잠긴 버튼, 잠금 표시, 등급 이름표 */
 .k-btn.locked{border-style:dashed;color:var(--k-muted)}
