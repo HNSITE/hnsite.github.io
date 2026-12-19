@@ -9,12 +9,13 @@ import { PLATFORM_CAN_KEYS, isDeveloper, isTopDeveloper, loadPlatformProfile, pl
 import { showConfirm } from "./ui-dialog.js";
 import { openChannelMemberManagement } from "./channel-members.js";
 import { validateChannelName } from "./name-registry.js";
-import { STATUS_LABEL, STATUS_LIST, planInfo, planText } from "./plan.js";
+import { REQUEST_GRADE, STATUS_LABEL, STATUS_LIST, TIERS, TIER_LABEL, planInfo, planText, requestTier } from "./plan.js";
 import * as act from "./admin-actions.js";
 
 const SECTIONS = [["channels", "채널"], ["requests", "신청"], ["developers", "관리자"]];
 const PERIODS = [["+14일", { days: 14 }], ["+1개월", { months: 1 }], ["+3개월", { months: 3 }], ["+6개월", { months: 6 }], ["+1년", { months: 12 }]];
-const DEFAULT_PERIOD = { trial: { days: 14 }, active: { months: 1 } };
+const DEFAULT_PERIOD = { trial: { days: 14 }, lite: { months: 1 }, active: { months: 1 } };
+const askLabel = (request) => `${TIER_LABEL[requestTier(request)]} 신청`;   // 신청한 등급이 붙은 이름. 예: 1만원 신청
 const SOON_DAYS = 7;
 const DESC_FIRST = ["members", "activity", "created"];   // 처음 누르면 큰 값이 위로
 
@@ -522,9 +523,11 @@ function drawEditPanel(channel, { approve = false } = {}) {
   }
 
   function applyApprove() {
-    form.grade = "active";
-    if (before.free || before.expired || before.endsAt === null || before.endsAt <= Date.now()) {
-      form.date = dayText(addPeriod(startOfToday(), DEFAULT_PERIOD.active));
+    // 신청한 등급(1만원 → lite, 3만원 → active)으로 맞춘다.
+    const grade = REQUEST_GRADE[requestTier(state.planReq.get(channel.id))];
+    form.grade = grade;
+    if (before.free || before.expired || before.endsAt === null || before.endsAt <= Date.now() || before.status !== grade) {
+      form.date = dayText(addPeriod(startOfToday(), DEFAULT_PERIOD[grade]));
     }
     approving = true;
     say("");
@@ -547,7 +550,7 @@ function drawEditPanel(channel, { approve = false } = {}) {
     const request = state.planReq.get(channel.id);
     if (!request) { askHost.replaceChildren(); return; }
     askHost.replaceChildren(h("div", { class: "adm-ask" },
-      h("b", {}, "유료 신청"),
+      h("b", {}, askLabel(request)),
       h("span", {}, `${request.requesterName || "—"} · ${askedText(request)}`),
       h("span", { class: "adm-grow" }),
       approving
@@ -643,8 +646,10 @@ function drawEditPanel(channel, { approve = false } = {}) {
     try {
       const local = await act.saveChannel(channel, { name: nameCheck.name, status: form.status, grade, endsAt, bingoEnabled: form.bingo, killEnabled: form.kill });
       Object.assign(channel, local);
-      // 유료로 올렸으면 기다리던 신청은 끝난 것이므로 지운다. (지우지 못해도 등급은 이미 바뀌었다)
-      if (state.planReq.has(channel.id) && ["beta", "trial", "active"].includes(grade)) {
+      // 신청한 등급 이상으로 올렸으면 기다리던 신청은 끝난 것이므로 지운다. (지우지 못해도 등급은 이미 바뀌었다)
+      const asked = state.planReq.get(channel.id);
+      const now = planInfo(channel);
+      if (asked && !now.free && !now.expired && TIERS.indexOf(now.tier) >= TIERS.indexOf(requestTier(asked))) {
         act.deletePlanRequest(channel.id).catch((error) => console.error("처리한 신청을 지우지 못했습니다", error));
       }
       toast(`${channel.name} · ${planText(planInfo(channel))}`);
@@ -865,7 +870,7 @@ function drawRequests() {
     }
     const channel = state.channels.find((entry) => entry.id === item.id);
     return h("tr", {},
-      h("td", {}, h("span", { class: "adm-kind plan" }, "유료 신청")),
+      h("td", {}, h("span", { class: "adm-kind plan" }, askLabel(item))),
       h("td", { class: "name" }, h("b", {}, channel?.name || item.channelName || "이름 없음"),
         item.requesterName ? h("span", { class: "adm-sub" }, item.requesterName) : null,
         channel ? gradeTag(planInfo(channel)) : null),

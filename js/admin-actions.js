@@ -281,7 +281,7 @@ async function updateMemberAccesses(channelId, channelStatus, bingoEnabled, kill
   }
 }
 
-const paidNow = (id) => id === "trial" || id === "active";
+const paidNow = (id) => id === "lite" || id === "trial" || id === "active";
 
 // input: { name, status("active"|"suspended"), grade, endsAt(Timestamp|null), bingoEnabled, killEnabled }
 // 돌려주는 값: 화면에 들고 있는 채널 정보에 덮어쓸 값

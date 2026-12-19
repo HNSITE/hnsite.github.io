@@ -1,7 +1,7 @@
-// 요금제 화면: 무료·유료 카드와 비교표. 숫자는 plan.js 한곳에서 가져온다.
+// 요금제 화면: 무료·1만원·3만원 카드와 비교표. 숫자는 plan.js 한곳에서 가져온다.
 // 로그인한 사람이면 열 수 있고, 지금 채널의 등급에는 "이용 중"이 붙는다.
-// 채널 소유자·관리자는 "유료 신청"을 누를 수 있다. 신청은 planRequests/{채널 id}에 하나만 쌓이고,
-// 개발자가 플랫폼 관리 화면에서 승인하면 유료로 바뀐다.
+// 채널 소유자·관리자는 1만원·3만원 카드의 신청 버튼을 누를 수 있다. 신청은 planRequests/{채널 id}에 하나만 쌓이고
+// (plan 값이 신청한 등급), 개발자가 플랫폼 관리 화면에서 승인하면 그 등급으로 바뀐다.
 
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
@@ -20,14 +20,15 @@ import {
   platformRoleLabel,
   watchCurrentChannelAccess
 } from "./channel-context.js";
-import { COMPARE, LIMITS, PRICE, REQUEST_COLLECTION, cardLines, moneyText, planInfo, planText } from "./plan.js";
+import { COMPARE, LIMITS, PRICE, REQUEST_COLLECTION, TIERS, TIER_LABEL, cardLines, moneyText, planInfo, requestTier } from "./plan.js";
 
-const KINDS = [["free", "무료"], ["paid", "유료"]];
+const KINDS = TIERS.map((tier) => [tier, TIER_LABEL[tier]]);
+const rank = (tier) => TIERS.indexOf(tier);
 const NO_CHANNEL_CODES = ["NO_CHANNEL", "CHANNEL_NOT_FOUND", "CHANNEL_INACTIVE"];
 
 let channelDoc = null;
 let session = null; // { user, profile, context } 신청할 때 쓴다
-let request = null; // 이 채널의 대기 중인 유료 신청
+let request = null; // 이 채널의 대기 중인 유료 신청 (plan: 신청한 등급)
 let busy = false;
 let stopChannelAccessWatcher = null;
 
@@ -52,18 +53,21 @@ function h(tag, props, ...children) {
   return el;
 }
 
-// 지금 채널이 어느 쪽 칸에 있는지. 베타·체험·만료는 유료 칸에 놓는다.
+// 지금 채널이 어느 칸에 있는지. 베타·체험은 3만원 칸에 놓고, 만료는 만료되기 전 등급의 칸에 놓는다.
 function current() {
   if (!channelDoc) return { kind: null, plan: null };
   const plan = planInfo(channelDoc);
-  return { kind: plan.free ? "free" : "paid", plan };
+  return { kind: plan.tier, plan };
 }
 
 function pill(kind, now) {
   if (now.kind === kind) {
     const { plan } = now;
     if (plan.expired) return h("span", { class: "pr-pill bad" }, "만료");
-    return h("span", { class: "pr-pill on" }, plan.free ? "이용 중" : `이용 중 · ${planText(plan)}`);
+    const parts = ["이용 중"];
+    if (plan.status === "beta" || plan.status === "trial") parts.push(plan.label);
+    if (plan.endsAt !== null && !plan.free) parts.push(`${Math.max(plan.daysLeft, 0)}일 남음`);
+    return h("span", { class: "pr-pill on" }, parts.join(" · "));
   }
   return kind === "paid" ? h("span", { class: "pr-pill rec" }, "추천") : null;
 }
@@ -74,7 +78,7 @@ function flash(text, bad = false) {
   setTimeout(() => node.remove(), bad ? 5000 : 2600);
 }
 
-async function sendRequest() {
+async function sendRequest(tier) {
   if (busy || !session) return;
   busy = true;
   draw();
@@ -85,11 +89,12 @@ async function sendRequest() {
       channelName: context.channel?.name || "",
       requesterUid: user.uid,
       requesterName: profile?.name || user.displayName || "",
+      plan: tier,
       status: "pending",
       createdAt: serverTimestamp()
     });
-    request = { status: "pending" };
-    flash("유료를 신청했습니다.");
+    request = { status: "pending", plan: tier };
+    flash(`${TIER_LABEL[tier]}을 신청했습니다.`);
   } catch (error) {
     console.error("유료 신청 실패", error);
     flash(error?.code === "permission-denied" ? "이미 신청했거나 신청할 수 없는 채널입니다." : firebaseErrorMessage(error, "신청하지 못했습니다."), true);
@@ -114,17 +119,19 @@ async function cancelRequest() {
   draw();
 }
 
-// 유료 카드 맨 아래 버튼. 소유자·관리자에게만 보이고, 이미 유료이면 없다.
+// 1만원·3만원 카드 맨 아래 버튼. 소유자·관리자에게만 보인다.
+// 지금 등급과 같거나 낮은 카드에는 없고, 이미 신청했으면 신청한 카드에만 "신청함"이 보인다.
 function actions(kind, now) {
-  if (kind !== "paid" || !session || !isChannelManager(session.context)) return null;
-  if (now.kind === "paid" && !now.plan.expired) return null;
+  if (kind === "free" || !session || !isChannelManager(session.context)) return null;
+  if (!now.plan.expired && rank(now.kind) >= rank(kind)) return null;
   if (request) {
+    if (requestTier(request) !== kind) return null;
     return h("div", { class: "pr-actions" },
       h("span", { class: "pr-btn done", "aria-disabled": "true" }, "신청함"),
       h("button", { type: "button", class: "pr-btn ghost", disabled: busy, onclick: cancelRequest }, "취소"));
   }
   return h("div", { class: "pr-actions" },
-    h("button", { type: "button", class: "pr-btn", disabled: busy, onclick: sendRequest }, "유료 신청"));
+    h("button", { type: "button", class: "pr-btn", disabled: busy, onclick: () => sendRequest(kind) }, `${TIER_LABEL[kind]} 신청`));
 }
 
 function drawCards() {
@@ -132,7 +139,7 @@ function drawCards() {
   cardsHost.replaceChildren(...KINDS.map(([kind, name]) => h("article", { class: `pr-card ${kind}${now.kind === kind ? " mine" : ""}`, "aria-current": now.kind === kind ? "true" : false },
     h("header", {}, h("h2", {}, name), pill(kind, now)),
     h("p", { class: "pr-price" }, h("b", {}, moneyText(PRICE[kind])), h("span", {}, "/월")),
-    h("ul", {}, cardLines(kind).map((line, index) => h("li", { class: kind === "paid" && index === 0 ? "lead" : "" }, line))),
+    h("ul", {}, cardLines(kind).map((line, index) => h("li", { class: kind !== "free" && index === 0 ? "lead" : "" }, line))),
     actions(kind, now))));
 }
 
@@ -143,7 +150,7 @@ function drawCompare() {
     h("thead", {}, h("tr", {}, h("th", {}, "항목"), ...KINDS.map(([kind, name]) => h("th", { class: mark(kind) }, name)))),
     h("tbody", {}, COMPARE.map(([label, value]) => (value
       ? h("tr", {}, h("td", {}, label), ...KINDS.map(([kind]) => h("td", { class: mark(kind) }, value(LIMITS[kind]))))
-      : h("tr", { class: "group" }, h("th", { colspan: "3" }, label)))))));
+      : h("tr", { class: "group" }, h("th", { colspan: String(KINDS.length + 1) }, label)))))));
 }
 
 function draw() {
@@ -154,8 +161,9 @@ function draw() {
 window.addEventListener("hnsite:channel-updated", (event) => {
   if (!channelDoc) return;
   channelDoc = event.detail?.channel || channelDoc;
-  // 승인되어 유료가 되면 대기 중이던 신청은 사라진다.
-  if (!planInfo(channelDoc).free && !planInfo(channelDoc).expired) request = null;
+  // 신청한 등급(또는 더 높은 등급)으로 승인되면 대기 중이던 신청은 사라진다.
+  const have = planInfo(channelDoc);
+  if (request && !have.free && !have.expired && rank(have.tier) >= rank(requestTier(request))) request = null;
   draw();
 });
 
