@@ -1,6 +1,6 @@
-// 요금제 화면: 무료·베이직·프로 카드와 비교표. 숫자는 plan.js 한곳에서 가져온다.
+// 요금제 화면: Free·Basic·Pro 카드와 비교표. 숫자는 plan.js 한곳에서 가져온다.
 // 로그인한 사람이면 열 수 있고, 지금 채널의 등급에는 "이용 중"이 붙는다.
-// 채널 소유자·관리자는 베이직·프로 카드의 신청 버튼을 누를 수 있다. 신청은 planRequests/{채널 id}에 하나만 쌓이고
+// 채널 소유자·관리자는 Basic·Pro 카드의 신청 버튼을 누를 수 있다. 신청은 planRequests/{채널 id}에 하나만 쌓이고
 // (plan 값이 신청한 등급), 개발자가 플랫폼 관리 화면에서 승인하면 그 등급으로 바뀐다.
 
 import { auth, db } from "./firebase-config.js";
@@ -53,7 +53,7 @@ function h(tag, props, ...children) {
   return el;
 }
 
-// 지금 채널이 어느 칸에 있는지. 베타·체험은 프로 칸에 놓고, 만료는 만료되기 전 등급의 칸에 놓는다.
+// 지금 채널이 어느 칸에 있는지. 베타·체험은 Pro 칸에 놓고, 만료는 만료되기 전 등급의 칸에 놓는다.
 function current() {
   if (!channelDoc) return { kind: null, plan: null };
   const plan = planInfo(channelDoc);
@@ -119,7 +119,7 @@ async function cancelRequest() {
   draw();
 }
 
-// 베이직·프로 카드 맨 아래 버튼. 소유자·관리자에게만 보인다.
+// Basic·Pro 카드 맨 아래 버튼. 소유자·관리자에게만 보인다.
 // 지금 등급과 같거나 낮은 카드에는 없고, 이미 신청했으면 신청한 카드에만 "신청함"이 보인다.
 function actions(kind, now) {
   if (kind === "free" || !session || !isChannelManager(session.context)) return null;

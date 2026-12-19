@@ -15,7 +15,7 @@ import * as act from "./admin-actions.js";
 const SECTIONS = [["channels", "채널"], ["requests", "신청"], ["developers", "관리자"]];
 const PERIODS = [["+14일", { days: 14 }], ["+1개월", { months: 1 }], ["+3개월", { months: 3 }], ["+6개월", { months: 6 }], ["+1년", { months: 12 }]];
 const DEFAULT_PERIOD = { trial: { days: 14 }, lite: { months: 1 }, active: { months: 1 } };
-const askLabel = (request) => `${TIER_LABEL[requestTier(request)]} 신청`;   // 신청한 등급이 붙은 이름. 예: 베이직 신청
+const askLabel = (request) => `${TIER_LABEL[requestTier(request)]} 신청`;   // 신청한 등급이 붙은 이름. 예: Basic 신청
 const SOON_DAYS = 7;
 const DESC_FIRST = ["members", "activity", "created"];   // 처음 누르면 큰 값이 위로
 
@@ -523,7 +523,7 @@ function drawEditPanel(channel, { approve = false } = {}) {
   }
 
   function applyApprove() {
-    // 신청한 등급(베이직 → lite, 프로 → active)으로 맞춘다.
+    // 신청한 등급(Basic → lite, Pro → active)으로 맞춘다.
     const grade = REQUEST_GRADE[requestTier(state.planReq.get(channel.id))];
     form.grade = grade;
     if (before.free || before.expired || before.endsAt === null || before.endsAt <= Date.now() || before.status !== grade) {

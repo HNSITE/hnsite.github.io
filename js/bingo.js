@@ -103,7 +103,7 @@ let randomAlphabetPreviewValues = [];
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const bingoAccess = () => resolvedFeatureAccess(currentContext, "bingo");
 const canCreateRoom = () => isChannelManager(currentContext) && bingoAccess() === "write";
-// 무료·유료 등급과 한도. 채널 문서가 바뀌면 바로 따라 바뀐다.
+// Free·유료 등급과 한도. 채널 문서가 바뀌면 바로 따라 바뀐다.
 const plan = () => planInfo(currentContext?.channel);
 const roomsRef = () => collection(db, "channels", currentContext.channelId, "bingoRooms");
 const roomRef = (roomId) => doc(db, "channels", currentContext.channelId, "bingoRooms", roomId);
@@ -699,7 +699,7 @@ document.querySelectorAll("#roomFilterBar [data-status]").forEach((button) => bu
 document.getElementById("refreshRoomsButton").addEventListener("click", async () => { try { await refreshAll(); } catch (error) { setMessage(firebaseErrorMessage(error, "방 목록을 새로고침하지 못했습니다.")); } });
 let lastBoardType = "number";
 boardTypeSelect.addEventListener("change", () => {
-  // 자유 텍스트 빙고는 베이직 이상 채널 기능이다. 눌러 보면 알려 주고 이전 종류로 되돌린다.
+  // 자유 텍스트 빙고는 Basic 이상 채널 기능이다. 눌러 보면 알려 주고 이전 종류로 되돌린다.
   if (boardTypeSelect.value === "text" && !plan().limits.bingoText) { boardTypeSelect.value = lastBoardType; setMessage(lockText("bingoText")); return; }
   lastBoardType = boardTypeSelect.value;
   cloneCellValues = null; if (boardTypeSelect.value === "alphabet" && alphabetModeSelect.value === "random") resetRandomAlphabetPreview(); updateAlphabetOptions(); });
@@ -724,7 +724,7 @@ roomStatusFilter?.addEventListener("change", () => { roomStatusValue = roomStatu
 roomTypeFilter?.addEventListener("change", () => { roomTypeValue = roomTypeFilter.value; renderRoomList(); });
 roomSort?.addEventListener("change", () => { roomSortValue = roomSort.value; renderRoomList(); });
 participantSearch.addEventListener("input", () => { participantSearchTerm = participantSearch.value.trim(); participantPage = 1; renderParticipantList(); });
-// 빙고 사진은 프로 채널 기능이다. 등급에 없으면 사진 창을 열지 않고 알려 준다.
+// 빙고 사진은 Pro 채널 기능이다. 등급에 없으면 사진 창을 열지 않고 알려 준다.
 roomImage.addEventListener("click", (event) => { if (!plan().limits.bingoImage) { event.preventDefault(); setMessage(lockText("bingoImage")); } });
 roomImage.addEventListener("change", () => { const file = roomImage.files?.[0]; if (!file) return imageUploadStatus.textContent = ""; if (!file.type?.startsWith("image/")) { roomImage.value = ""; imageUploadStatus.textContent = "이미지 파일만 선택할 수 있습니다."; return; } imageUploadStatus.textContent = `선택한 사진: ${file.name}`; });
 document.getElementById("createRoomForm").addEventListener("submit", createRoom);
