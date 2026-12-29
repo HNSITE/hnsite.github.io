@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HNSITE</title>
+<script>
+(function () {
+  var to = "https://hunnyang.studio" + location.pathname + location.search + location.hash;
+  var unsent = false;
+  for (var i = 0; i < localStorage.length; i++) {
+    var key = localStorage.key(i);
+    if (!key || key.indexOf("hnsiteKillQueue:") !== 0) continue;
+    try {
+      var queue = JSON.parse(localStorage.getItem(key));
+      if (queue && queue.pending && queue.pending.length) unsent = true;
+    } catch (e) {}
+  }
+  if (!unsent) return location.replace(to);
+  document.addEventListener("DOMContentLoaded", function () {
+    document.getElementById("go").href = to;
+    document.getElementById("held").hidden = false;
+  });
+})();
+</script>
+</head>
+<body>
+<main id="held" hidden><p>저장 안 된 점수 있음</p><a id="go" href="https://hunnyang.studio/">새 주소 열기</a></main>
+<noscript><a href="https://hunnyang.studio/">hunnyang.studio</a></noscript>
+</body>
+</html>
